@@ -1,0 +1,33 @@
+# Local Android build and editor state
+.gradle/
+.idea/
+build/
+*.iml
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# Personal configuration, signing and binary distributions
+.env*
+*.jks
+*.keystore
+*.pem
+*.p12
+key.properties
+keystore.properties
+signing.properties
+*.apk
+*.aab
+*.idsig
+*.log
+
+# Downloaded upstream artifacts
+/app/libs/*.aar
+/app/libs/*.jar
+/app/src/main/assets/speech/model.int8.onnx
+*.part

@@ -1,0 +1,40 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'cn.cj.lightcam'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'cn.cj.lightcam'
+        minSdk 23
+        targetSdk 35
+        versionCode 10
+        versionName '1.9'
+    }
+    androidResources { noCompress += ["onnx"] }
+    packaging { jniLibs { useLegacyPackaging = true } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+def speechRuntime = file('libs/sherpa-onnx-1.12.26.aar')
+def dictationModel = file('src/main/assets/speech/model.int8.onnx')
+
+dependencies {
+    implementation files(speechRuntime)
+    // Support the same pinned local binaries when working offline.
+    implementation(file('libs/opencv-4.12.0.aar').isFile()
+            ? files('libs/opencv-4.12.0.aar') : 'org.opencv:opencv:4.12.0')
+    implementation(file('libs/kotlin-stdlib-2.1.21.jar').isFile()
+            ? files('libs/kotlin-stdlib-2.1.21.jar') : 'org.jetbrains.kotlin:kotlin-stdlib:2.1.21')
+}
+
+def checkSpeechAssets = tasks.register('checkSpeechAssets') {
+    doLast {
+        if (!speechRuntime.isFile() || !dictationModel.isFile()) {
+            throw new GradleException('Run python tools/prepare_assets.py from the LightCam root before building.')
+        }
+    }
+}
+tasks.named('preBuild').configure { dependsOn checkSpeechAssets }

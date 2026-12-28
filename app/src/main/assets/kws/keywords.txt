@@ -1,0 +1,51 @@
+p āi zh ào @拍照
+p āi y ì zh āng @拍一张
+p āi y ī zh āng @拍一张
+p āi zh āng zh ào @拍张照
+q ié z i @茄子
+q ié z ǐ @茄子
+x iào y í g è @笑一个
+x iào y ī g è @笑一个
+b ú y ào p āi @取消
+b ié p āi @取消
+p āi zh ào p iàn @拍照片
+b ù y ào p āi @取消
+p āi sh ì p ín @拍视频
+l ù sh ì p ín @录视频
+k āi sh ǐ l ù x iàng @开始录像
+k āi sh ǐ l ù zh ì :1.7 #0.10 @开始录制
+k āi sh ǐ p āi sh ì p ín @拍视频
+t íng zh ǐ l ù x iàng @停止录像
+t íng zh ǐ l ù zh ì @停止录制
+j ié sh ù l ù x iàng @结束录像
+j ié sh ù l ù zh ì @结束录制
+b ú y ào l ù @取消
+b ù y ào l ù @取消
+b ié l ù @取消
+b ú y ào k āi sh ǐ @取消
+b ù y ào k āi sh ǐ @取消
+b ú y ào t íng @取消
+b ié t íng @取消
+b ú y ào p āi sh ì p ín :1.72 #0.12 @取消
+b ú y ào l ù sh ì p ín :1.72 #0.12 @取消
+b ú y ào k āi sh ǐ l ù x iàng :1.72 #0.12 @取消
+b ú y ào k āi sh ǐ l ù zh ì :1.72 #0.12 @取消
+b ú y ào t íng zh ǐ l ù x iàng :1.72 #0.12 @取消
+b ú y ào t íng zh ǐ l ù zh ì :1.72 #0.12 @取消
+b ú y ào j ié sh ù l ù x iàng :1.72 #0.12 @取消
+b ié p āi sh ì p ín :1.72 #0.12 @取消
+b ié l ù sh ì p ín :1.72 #0.12 @取消
+b ié k āi sh ǐ l ù x iàng :1.72 #0.12 @取消
+b ié k āi sh ǐ l ù zh ì :1.72 #0.12 @取消
+b ié t íng zh ǐ l ù x iàng :1.72 #0.12 @取消
+b ié t íng zh ǐ l ù zh ì :1.72 #0.12 @取消
+b ié j ié sh ù l ù x iàng :1.72 #0.12 @取消
+b ù y ào p āi sh ì p ín :1.72 #0.12 @取消
+b ù y ào l ù sh ì p ín :1.72 #0.12 @取消
+b ù y ào k āi sh ǐ l ù x iàng :1.72 #0.12 @取消
+b ù y ào k āi sh ǐ l ù zh ì :1.72 #0.12 @取消
+b ù y ào t íng zh ǐ l ù x iàng :1.72 #0.12 @取消
+b ù y ào t íng zh ǐ l ù zh ì :1.72 #0.12 @取消
+b ù y ào j ié sh ù l ù x iàng :1.72 #0.12 @取消
+b āng w ǒ p āi zh ào :1.75 @拍照
+x iǎo g uāng zh ù sh ǒu @小光助手
