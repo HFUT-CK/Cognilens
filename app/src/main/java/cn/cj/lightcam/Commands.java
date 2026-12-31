@@ -7,7 +7,7 @@ import org.json.*;
 final class Commands {
     static final String SYSTEM="你是拾光相机的中文对话助手。只输出一个 JSON 对象，字段均可选。reply 是简短回答或说明，"+
         "lens 只能为 front/back，mode 为 photo/video，zoom 是当前可用范围内的绝对倍率，"+
-        "filter 为 original/leica/hasselblad/leica_vivid（徕卡生动）/cinema（电影）/portrait（人像）/mono（黑白），watermark 为 off/leica/hasselblad/cinema/gallery，torch 为布尔补光开关，"+
+        "filter 为 original/leica/hasselblad/leica_vivid（徕卡生动）/cinema（电影胶片、胶片）/portrait（柔光人像、柔光）/mono（黑白），watermark 为 off/leica/hasselblad/cinema/gallery，torch 为布尔补光开关，"+
         "sound 为布尔录像收音开关，action 为 photo/start/stop，delay 是拍照或开始录像前等待的整数秒数 0 到 10。"+
         "需要调色或个人风格时附加 taste 对象，subject 选 daily/portrait/landscape/food/night/street/pet，可省略。"+
         "其余键为针对当前风格的整数增量 -50 到 50，light 亮度、warmth 冷暖、saturation 饱和、contrast 对比、shadows 阴影、skin 肤色保护、highlights 高光。"+
@@ -90,7 +90,7 @@ final class Commands {
     void personalize(String input){
         if(caution(input)||action.equals("stop"))return;
         String msg=tidy(input).replaceAll("[，,。\\s]","");
-        Taste.Edit local=Taste.parse(msg);
+        Taste.Edit local=Taste.parse(msg.replace("柔光人像","柔光").replace("人像滤镜","柔光"));
         if(local!=null&&local.reset){taste=local;return;}
         if(taste==null)taste=local;
         else if(local!=null){
@@ -133,8 +133,8 @@ final class Commands {
         else if(s.contains("哈苏水印")||s.contains("水印换成哈苏")||s.contains("水印改成哈苏"))p.watermark=2;
         else if(s.contains("徕卡水印")||s.contains("水印换成徕卡")||s.contains("水印改成徕卡"))p.watermark=1;
         if(s.contains("原色")||s.contains("关闭滤镜")||s.contains("取消滤镜")||s.contains("关掉滤镜"))p.filter=0;
-        else if(s.contains("电影滤镜")||s.contains("电影胶片"))p.filter=4;
-        else if(s.contains("人像滤镜")||s.contains("柔光人像"))p.filter=5;
+        else if(s.contains("电影滤镜")||s.contains("胶片"))p.filter=4;
+        else if(s.contains("人像滤镜")||s.contains("柔光"))p.filter=5;
         else if(s.contains("黑白滤镜")||s.contains("银盐黑白"))p.filter=6;
         else if(s.contains("徕卡生动")||s.contains("生动滤镜"))p.filter=3;
         else if(s.contains("哈苏自然")||s.contains("哈苏滤镜")||s.contains("滤镜换成哈苏"))p.filter=2;

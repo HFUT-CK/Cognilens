@@ -1,4 +1,4 @@
-LightCam 1.9
+LightCam 1.11
 Offline keyword detection uses sherpa-onnx 1.12.26 (Apache 2.0).
 https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.12.26
 Model from pkufool, Zipformer WenetSpeech 3.3M, 2024-01-01 epoch 99 int8 (Apache 2.0, as declared in model README).

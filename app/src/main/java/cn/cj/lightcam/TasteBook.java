@@ -31,9 +31,10 @@ final class TasteBook {
         if(once==intended){once=null;h.looks();}
     }
     void filter(int id){
-        if(once!=null)once=once.withFilter(id);
+        if(once!=null&&!h.movie)once=once.withFilter(id);
         else{
-            explicit=true;current=current.withFilter(id);h.style=id;
+            Taste visible=h.liveRecipe();
+            explicit=true;current=visible.withFilter(id);h.style=id;
             if(prefs.getInt("active",-1)==current.topic)
                 prefs.edit().putString("preset"+current.topic,current.encode()).apply();
         }
@@ -70,7 +71,7 @@ final class TasteBook {
         page.setPadding(h.dp(20),h.dp(4),h.dp(20),h.dp(8));
         TextView tip=h.label("按题材保存调色。也可说“以后拍人像，暖一点，肤色自然”。",14);
         tip.setTextColor(0xffc5c5c5);tip.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);page.addView(tip);
-        final Taste[] draft={get()};final boolean[] committed={false};
+        final Taste[] draft={h.liveRecipe()};
         Button choose=new Button(h);Button filter=new Button(h);
         LinearLayout row=new LinearLayout(h);
         row.addView(choose,new LinearLayout.LayoutParams(0,-2,1));row.addView(filter,new LinearLayout.LayoutParams(0,-2,1.4f));
@@ -83,7 +84,7 @@ final class TasteBook {
                 labels[i].setText(Taste.LABEL[i]+"   "+(t.v[i]>0?"+":"")+t.v[i]);
                 bars[i].setProgress(t.v[i]+(i==5?0:100));
             }
-            h.surface.setLayerPaint(Look.color(t.style(h.style),t));
+            h.editLook(t);
         };
         for(int i=0;i<bars.length;i++){
             final int pos=i,origin=i==5?0:100;
@@ -117,10 +118,10 @@ final class TasteBook {
         AlertDialog dialog=new AlertDialog.Builder(h).setTitle("我的风格").setView(scroll)
             .setPositiveButton("记住",(d,i)->{
                 prefs.edit().putBoolean("match",match.isChecked()).apply();
-                Taste t=draft[0];committed[0]=true;set(t.withFilter(t.style(h.style)),true,false);h.say("已记住 · "+name());
-            }).setNegativeButton("仅下张",(d,i)->{committed[0]=true;set(draft[0],false,true);h.say(name());})
-            .setNeutralButton("关闭个性化",(d,i)->{committed[0]=true;off();}).create();
-        dialog.setOnDismissListener(d->{if(!committed[0])h.looks();});
+                Taste t=draft[0];set(t.withFilter(t.style(h.style)),true,false);h.say("已记住 · "+name());
+            }).setNegativeButton("仅下张",(d,i)->{set(draft[0],false,true);h.say(name());})
+            .setNeutralButton("关闭个性化",(d,i)->{off();}).create();
+        dialog.setOnDismissListener(d->{h.editing=null;h.looks();});
         dialog.show();
         Window panel=dialog.getWindow();
         if(panel!=null){

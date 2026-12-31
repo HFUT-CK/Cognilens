@@ -9,29 +9,29 @@ final class Look {
     static final String[] NAMES={"原色","徕卡 · 经典","哈苏 · 自然","徕卡 · 生动","电影胶片","柔光人像","银盐黑白"};
     static float[] matrix(int style){
         if(style==1)return new float[]{
-            1.105f,-.038f,-.01f,0,-6,
-            -.018f,1.081f,-.02f,0,-5,
-            -.016f,-.033f,1.067f,0,-3,
+            .96f,.212f,.026f,0,-35,
+            .067f,1.10f,.022f,0,-35,
+            .071f,.21f,.895f,0,-33,
             0,0,0,1,0};
         if(style==2)return new float[]{
-            1.045f,.016f,-.04f,0,2,
-            .012f,1.018f,-.014f,0,1,
-            -.018f,.052f,.966f,0,4,
+            1.016f,-.066f,-.022f,0,24,
+            -.024f,.963f,-.011f,0,24,
+            -.037f,-.051f,1.016f,0,24,
             0,0,0,1,0};
         if(style==3)return new float[]{
-            1.224f,-.079f,-.025f,0,-12,
-            -.031f,1.159f,-.018f,0,-11,
-            -.022f,-.091f,1.221f,0,-11,
+            1.73f,-.37f,-.063f,0,-30,
+            -.13f,1.465f,-.038f,0,-30,
+            -.111f,-.36f,1.768f,0,-30,
             0,0,0,1,0};
         if(style==4)return new float[]{
-            1.052f,-.036f,.018f,0,-2,
-            .019f,.926f,.02f,0,4,
-            .009f,.031f,.86f,0,13,
+            .85f,.12f,.018f,0,2,
+            .04f,.827f,.02f,0,12,
+            .05f,.128f,.58f,0,29,
             0,0,0,1,0};
         if(style==5)return new float[]{
-            .974f,.044f,-.024f,0,8,
-            .017f,.951f,0,0,8,
-            0,.026f,.901f,0,9,
+            .816f,.125f,.013f,0,32,
+            .045f,.885f,.013f,0,24,
+            .044f,.136f,.74f,0,21,
             0,0,0,1,0};
         if(style==6)return new float[]{
             .337f,.642f,.091f,0,-8,
@@ -48,7 +48,7 @@ final class Look {
             preview.postConcat(saturation);
             float gain=1+recipe.v[3]*.003f;
             float lift=(1-gain)*126+recipe.v[0]*.29f+recipe.v[4]*.1f;
-            float warmth=recipe.v[1]*.20f;
+            float warmth=style==6?0:recipe.v[1]*.20f;
             preview.postConcat(new ColorMatrix(new float[]{gain,0,0,0,lift+warmth,0,gain,0,0,lift,0,0,gain,0,lift-warmth,0,0,0,1,0}));
             p.setColorFilter(new ColorMatrixColorFilter(preview));
         }
@@ -168,7 +168,7 @@ final class Look {
         ex.setAttribute("Orientation","1");
         ex.setAttribute("ImageWidth",Integer.toString(width));
         ex.setAttribute("ImageLength",Integer.toString(height));
-        ex.setAttribute("Software","LightCam 1.9");
+        ex.setAttribute("Software","LightCam 1.11");
         ex.saveAttributes();
     }
     // A single output buffer plus a strip decoder. Do not shrink the source for effects.
@@ -207,27 +207,27 @@ final class Look {
             BitmapFactory.Options opt=new BitmapFactory.Options();
             opt.inMutable=true;opt.inPreferredConfig=Bitmap.Config.ARGB_8888;
             if(Build.VERSION.SDK_INT>=26)opt.inPreferredColorSpace=ColorSpace.get(ColorSpace.Named.SRGB);
-            int step=256;
+            int radius=Finish.radius(style,sw,sh),step=radius>0?128:256;
             boolean grade=style!=0||taste.active();
             int[] band=!grade&&merged==null?null:new int[step*sw];
-            Tone tone=taste.blend(merged!=null&&merged.scene!=null?merged.scene:new Tone(style));
+            int[] source=radius==0?band:new int[(step+2*radius)*sw];
+            Tone tone=taste.withFilter(style).blend(merged!=null&&merged.scene!=null?merged.scene:new Tone(style));
             for(int top=0;top<sh;top+=step){
-                int rows=Math.min(step,sh-top);
-                if(merged!=null){
-                    merged.pixels(top,rows,sw,band);
-                    tone.apply(band,rows*sw);
-                    canvas.drawBitmap(band,0,sw,0,top,sw,rows,false,null);
-                    continue;
+                int rows=Math.min(step,sh-top),start=Math.max(0,top-radius),end=Math.min(sh,top+rows+radius);
+                if(merged!=null)merged.pixels(start,end-start,sw,source);
+                else{
+                    Bitmap strip=reader.decodeRegion(new Rect(0,start,sw,end),opt);
+                    if(strip==null)throw new IOException();
+                    try{
+                        if(!grade){
+                            canvas.drawBitmap(strip,null,new Rect(0,top,sw,top+rows),null);
+                            continue;
+                        }
+                        strip.getPixels(source,0,sw,0,0,sw,end-start);
+                    }finally{strip.recycle();}
                 }
-                Bitmap strip=reader.decodeRegion(new Rect(0,top,sw,top+rows),opt);
-                if(strip==null)throw new IOException();
-                try{
-                    if(grade){
-                        strip.getPixels(band,0,sw,0,0,sw,rows);
-                        tone.apply(band,rows*sw);
-                        canvas.drawBitmap(band,0,sw,0,top,sw,rows,false,null);
-                    }else canvas.drawBitmap(strip,null,new Rect(0,top,sw,top+rows),null);
-                }finally{strip.recycle();}
+                Finish.strip(tone,style,source,band,sw,sh,end-start,top-start,top,rows,radius);
+                canvas.drawBitmap(band,0,sw,0,top,sw,rows,false,null);
             }
             canvas.restore();
             if(kind!=0)footer(canvas,h,h,kind,when,settings(ex),label);

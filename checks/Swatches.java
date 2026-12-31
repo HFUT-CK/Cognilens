@@ -28,7 +28,7 @@ public class Swatches {
         String[] group={"灰阶","肤色","红色","绿色","蓝色","高饱和色"};
         int[][] stops={{0,0x808080,0xffffff},{0x553326,0xc68460,0xffe0bf},{0x511625,0xc2382c,0xff9a7b},{0x163629,0x53843c,0xc3d594},{0x102b46,0x3285b4,0xc1e4fa}};
         label(g,"拾光相机",56,74,34,Font.BOLD,0xf2eee8);
-        label(g,"1.8    /    固定滤镜对比    /    关闭 AI 调色",234,73,23,0,0xc3c8cc);
+        label(g,"1.11    /    固定滤镜对比    /    关闭 AI 调色",234,73,23,0,0xc3c8cc);
         label(g,"相同输入    ·    sRGB",1510,74,19,0,0xa5adb5);
         int w=212,h=76;
         for(int j=0;j<6;j++)label(g,group[j],56,264+j*96,20,0,0xb7babe);
@@ -50,7 +50,8 @@ public class Swatches {
                     }
                     for(int v=0;v<h;v++)band[v*w+u]=c;
                 }
-                tone.apply(band,band.length);
+                int radius=Finish.radius(styles[m],w,h);
+                Finish.strip(tone,styles[m],radius==0?band:band.clone(),band,w,h,h,0,0,h,radius);
                 page.setRGB(x,y,w,h,band,0,w);
             }
         }

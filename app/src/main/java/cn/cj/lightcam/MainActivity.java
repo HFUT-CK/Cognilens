@@ -31,7 +31,50 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
     CameraDevice camera;
     CameraCaptureSession session;
     ImageReader reader;
-    Surface preview, encoder;
+    Surface preview, encoder, finderWindow;
+    MovieLook finder;
+    boolean basicPreview,dimScene;
+    Taste shotRecipe,editing;
+    int shotFilter;
+    Taste liveRecipe(){
+        return movie?tastes.forVideo():tastes.photo(front,modeId==Fusion.NIGHT||dimScene,false);
+    }
+    void displayLook(Taste t){
+        int selected=t.style(style);
+        if(finder!=null){
+            surface.setLayerPaint(null);
+            finder.update(selected,t);
+        }else surface.setLayerPaint(Look.color(selected,t));
+    }
+    void editLook(Taste t){editing=t;displayLook(t);paint();}
+    void connectFinder(SurfaceTexture texture,Size size,int serial,boolean filming){
+        Taste t=editing!=null?editing:liveRecipe();
+        int w=size.getWidth(),h=size.getHeight();
+        if(!basicPreview){
+            // Camera buffers carry the sensor transform in their SurfaceTexture.
+            boolean swapped=sensorAngle%180!=0;
+            texture.setDefaultBufferSize(swapped?h:w,swapped?w:h);
+            finderWindow=new Surface(texture);
+            try{
+                finder=new MovieLook(finderWindow,w,h,t.style(style),0,0,t,()->ui.post(()->{
+                    if(stream!=serial)return;
+                    basicPreview=true;
+                    if(recording)stop();else retry(filming);
+                    say("实时滤镜受限，预览使用近似色彩，照片保留完整效果");
+                }),true);
+                preview=finder.surface();
+                surface.setLayerPaint(null);
+                return;
+            }catch(Exception|LinkageError e){
+                android.util.Log.w("LightCam","Preview GPU unavailable",e);
+                finderWindow.release();finderWindow=null;basicPreview=true;
+                say("预览使用近似色彩，照片保留完整效果");
+            }
+        }
+        texture.setDefaultBufferSize(w,h);
+        preview=new Surface(texture);
+        surface.setLayerPaint(Look.color(t.style(style),t));
+    }
     CameraCharacteristics info;
     int generation, stream, attempt;
     boolean live, opening, starting;
@@ -184,20 +227,21 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         showTools(false);
     }
     void looks(){
-        Taste custom=movie?tastes.forVideo():tastes.get();
+        Taste custom=liveRecipe();
         int effective=custom.style(style);
-        surface.setLayerPaint(Look.color(effective,custom));
+        displayLook(editing==null?custom:editing);
         styles.setImageDrawable(new Glyph(Glyph.FILTER,effective>0||custom.active()));
         styles.setContentDescription("滤镜 · "+Look.NAMES[effective]+" · "+tastes.name());
         frames.setImageDrawable(new Glyph(Glyph.FRAME,stamp>0));
         frames.setContentDescription("水印 · "+new String[]{"关闭","徕卡白边","哈苏白边","电影黑边","画廊参数条"}[stamp]);
+        if(status!=null)paint();
         getPreferences(0).edit().putInt("look",style).putInt("border",stamp).apply();
 
     }
     void styleMenu(){
         if(busy())return;
-        new AlertDialog.Builder(this).setTitle("滤镜 · "+tastes.name()).setSingleChoiceItems(Look.NAMES,tastes.get().style(style),
-            (d,i)->{tastes.filter(i);d.dismiss();})
+        new AlertDialog.Builder(this).setTitle("滤镜 · "+tastes.name()).setSingleChoiceItems(Look.NAMES,liveRecipe().style(style),
+            (d,i)->{tastes.filter(i);d.dismiss();say(Look.NAMES[i]+(basicPreview?" · 简化预览":""));})
             .setNeutralButton("我的风格",(d,i)->tastes.show())
             .setPositiveButton("记住上张",(d,i)->tastes.saveLast())
             .setNegativeButton("关闭",null).show();
@@ -495,8 +539,11 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         else if(voiceEnabled)voice.hint();
         toggle.setEnabled(!busy());recent.setEnabled(!busy());
         status.setTextColor(recording?WHITE:GOLD);
-        if(!recording)status.setText(taking?(expected>1&&framesInFlight!=null?"请持稳  "+framesInFlight.size()+"/"+expected:"拍摄中"):movie&&mute?"静音":rawProgress!=null&&!movie?rawProgress:modeName());
-        status.setVisibility(recording||taking||movie&&mute||rawProgress!=null&&!movie||!modeName().isEmpty()?View.VISIBLE:View.GONE);
+        String modeText=movie?(mute?"静音":""):modeName();
+        int shown=(editing!=null?editing:liveRecipe()).style(style);
+        if(shown!=0)modeText+=(modeText.isEmpty()?"":" · ")+Look.NAMES[shown]+(basicPreview?" (简)":"");
+        if(!recording)status.setText(taking?(expected>1&&framesInFlight!=null?"请持稳  "+framesInFlight.size()+"/"+expected:"拍摄中"):rawProgress!=null&&!movie?rawProgress:modeText);
+        status.setVisibility(recording||taking||movie&&mute||rawProgress!=null&&!movie||!modeText.isEmpty()?View.VISIBLE:View.GONE);
         status.setBackground(pill(recording?0xffe53832:0x99000000,15));
         GradientDrawable d=pill(movie?RED:WHITE,recording?8:40);shutter.setBackground(d);
         shutter.setAlpha(taking?.48f:1f);
@@ -596,7 +643,10 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         if(session!=null){session.close();session=null;}
         if(reader!=null){reader.close();reader=null;}
         if(raw!=null){raw.close();raw=null;}
+        if(finder!=null){finder.close();finder=null;preview=null;}
+        if(finderWindow!=null){finderWindow.release();finderWindow=null;}
         if(preview!=null){preview.release();preview=null;}
+        dimScene=false;
         if(processor!=null){processor.close();processor=null;}
         if(recorderInput!=null){recorderInput.release();recorderInput=null;}
         encoder=null;
@@ -914,6 +964,13 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         public void onCaptureCompleted(CameraCaptureSession s,CaptureRequest r,TotalCaptureResult result){
             if(s!=session||movie)return;
             control.last=result;
+            if(!taking&&editing==null){
+                boolean dim=control.gain()>=(dimScene?850:1000);
+                if(dim!=dimScene){
+                    Taste before=liveRecipe();dimScene=dim;
+                    if(before!=liveRecipe())looks();
+                }
+            }
             if(!waiting||modeId==Fusion.AUTO&&SystemClock.elapsedRealtime()-meterStart<72)return;
             Integer af=result.get(CaptureResult.CONTROL_AF_STATE),ae=result.get(CaptureResult.CONTROL_AE_STATE);
             boolean moving=af!=null&&(af==CaptureResult.CONTROL_AF_STATE_ACTIVE_SCAN||af==CaptureResult.CONTROL_AF_STATE_PASSIVE_SCAN);
@@ -928,6 +985,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
     }
     void retry(boolean filming){
         if(recording){stop();return;}
+        if(finder!=null&&!live&&attempt>=1)basicPreview=true;
         if(attempt++<2){
             endSession();releaseRecorder();if(clip!=null){clip.delete();clip=null;}
             configure(filming);
@@ -958,7 +1016,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
             rotation=(sensorAngle+(front?display:-display)+360)%360;
             double ratio=rotation%180==0?prev.getWidth()/(double)prev.getHeight():prev.getHeight()/(double)prev.getWidth();
             viewport=ratio;displayAngle=display;fitPreview();
-            preview=new Surface(texture);
+            connectFinder(texture,prev,serial,filming);
             List<Surface> targets=new ArrayList<>();targets.add(preview);
             if(!movie){
                 reader=ImageReader.newInstance(pic.getWidth(),pic.getHeight(),ImageFormat.JPEG,2);
@@ -1070,6 +1128,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         if(rawProgress!=null||pending.get()>=(modeId<-1?1:2)){say("正在处理上一张照片，请稍等");return;}
         taking=true;submitted=false;ui.removeCallbacks(tickZoom);goal=zoom;paint();
         shotTime=Look.time();shotAngle=outputAngle();
+        shotRecipe=liveRecipe();shotFilter=shotRecipe.style(style);
         selectedEffect=modeId;
         initialPreview=modeId==Fusion.AUTO?samplePreview():null;
         meterStart=SystemClock.elapsedRealtime();
@@ -1272,13 +1331,13 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         final int angleOfVideo=recordAngle;
         boolean external=effect==Fusion.EXTERNAL;
         boolean original=effect==101||effect==102;
-        boolean night=effect==Fusion.NIGHT||!external&&control!=null&&control.gain()>=1000;
-        final Taste recipe=original||videoFile!=null?Taste.initial(0):tastes.photo(front,night,external);
-        final int filter=original?0:recipe.style(style),rotationAtShot=external?0:shotAngle;
+
+        final Taste recipe=original||videoFile!=null?Taste.initial(0):external?tastes.get():shotRecipe;
+        final int filter=original||videoFile!=null?0:external?recipe.style(style):shotFilter,rotationAtShot=external?0:shotAngle;
         final int marked=original?0:stamp;
         final String when=external?"":shotTime,photoModel=external?null:Look.model();
         final float ai=(external||job!=null||modeId==Fusion.AUTO)?strength*.01f:0;
-        final boolean compare=job!=null||external||keepPair&&!original&&videoFile==null&&(burst!=null||recipe.active());
+        final boolean compare=job!=null||external||keepPair&&!original&&videoFile==null&&(burst!=null||recipe.active()||filter!=0);
         if(compare&&!external&&job==null)save(jpeg,null,null,null,101,fileId);
         if(!original&&videoFile==null)tastes.consumed(recipe);
         if(videoFile==null)pending.incrementAndGet();
@@ -1351,7 +1410,19 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
                         }
                     }catch(Exception|LinkageError|OutOfMemoryError failure){
                         if(job!=null)throw new IOException("RAW rendering failed",failure);
-                        notice="处理失败，已保存相机原始 JPEG";
+                        android.util.Log.w("LightCam","Photo effect failed",failure);
+                        // Retry on the base JPEG if the merged frame exhausted memory.
+                        if(merged!=null){merged.close();merged=null;}
+                        if(filter!=0||recipe.active()){
+                            try{
+                                if(processed==null)processed=File.createTempFile("style",".jpg",getCacheDir());
+                                Look.jpeg(jpeg,filter,marked,rotationAtShot,when,processed,photoModel,null,recipe);
+                                media=processed;notice="已在基准照片上应用滤镜";
+                            }catch(Exception|LinkageError|OutOfMemoryError second){
+                                android.util.Log.w("LightCam","Base filter failed",second);
+                                notice="滤镜处理失败，仅保存未调色原片";
+                            }
+                        }else notice="处理失败，已保存相机原始 JPEG";
                     }finally{if(merged!=null)merged.close();}
                 }
                 if(external&&media==null)throw new IOException("No rendered photo");
@@ -1369,19 +1440,22 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
                     catch(Exception|OutOfMemoryError e){android.util.Log.w("LightCam","Comparison preview unavailable",e);}
                 }
                 final Comparison pair=resultPair;
-                final String resultMessage=(recipe.active()?Taste.NAMES[recipe.topic]+" · ":"")+notice+(pair==null?"":" · 长按缩略图对比");
+                final String resultMessage=(filter>0&&media!=null?Look.NAMES[filter]+" · ":"")+(recipe.active()?Taste.NAMES[recipe.topic]+" · ":"")+notice+(pair==null?"":" · 长按缩略图对比");
                 if(legacy!=null)MediaScannerConnection.scanFile(this,new String[]{legacy.getPath()},new String[]{type},(path,uri)->{if(!original||effect==102)saved(uri,type,resultMessage,pair);});
                 else{
                     ContentValues ready=new ContentValues();ready.put("is_pending",0);
                     if(cr.update(dest,ready,null,null)<1)throw new IOException();
                     if(!original||effect==102)saved(dest,type,resultMessage,pair);
                 }
-                if(!original&&!film)ui.post(()->tastes.last=recipe.withFilter(filter));
+                if(!original&&!film){
+                    boolean applied=media!=null;
+                    ui.post(()->tastes.last=applied?recipe.withFilter(filter):Taste.initial(0).withFilter(0));
+                }
             }catch(Exception|OutOfMemoryError e){
                 if(dest!=null)try{cr.delete(dest,null,null);}catch(Exception ignored){}
                 if(legacy!=null)legacy.delete();
                 if(job!=null)android.util.Log.w("LightCam","RAW output failed",e);
-                ui.post(()->say(job!=null?(job.dng?"RAW 显影失败，请查看 DNG 和相机原片":"RAW 处理失败，请查看相机 JPEG"):external?"未能处理所选照片，原图已保留":original?"对照原片保存失败":"保存失败，请检查存储空间和权限"));
+                ui.post(()->say(job!=null?(job.dng?"RAW 显影失败，请查看 DNG 和相机原片":"RAW 处理失败，请查看相机 JPEG"):external?"未能处理所选照片，原图已保留":filter>0?"滤镜输出失败，请检查存储空间和内存":original?"对照原片保存失败":"保存失败，请检查存储空间和权限"));
             }finally{if(job!=null)job.close();if(sound!=null)sound.close();if(film)videoFile.delete();else pending.decrementAndGet();if(processed!=null)processed.delete();}
         });
     }

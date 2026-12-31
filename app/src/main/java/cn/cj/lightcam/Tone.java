@@ -7,12 +7,12 @@ final class Tone {
     static final int N=33;
     private static final int[] X={0,12,32,64,100,135,180,212,236,255};
     private static final int[][] Y={
-        X,{2,10,26,56,94,136,186,217,238,253},
-        {1,14,36,69,105,140,184,213,234,251},
-        {1,9,25,56,96,141,193,223,243,255},
-        {7,14,28,55,90,133,184,213,231,247},
-        {6,17,38,73,110,145,188,215,232,248},
-        {2,9,23,52,92,139,192,222,241,252}
+        X,{1,5,16,39,76,122,182,218,239,252},
+        {1,13,39,81,123,157,196,222,239,254},
+        {0,6,19,48,93,153,214,236,247,255},
+        {18,23,35,57,87,127,177,208,226,239},
+        {13,24,48,91,132,164,200,221,236,249},
+        {0,4,14,39,84,144,209,235,248,255}
     };
     private static final int[][] CACHE=new int[Y.length][];
     private final int[] table;
@@ -60,35 +60,51 @@ final class Tone {
         float sky=smooth(0,65,b-r)*smooth(-6,35,b-g);
         float mid=smooth(0,49,v)*(1-smooth(194,255,v));
         float l=curve(mode,v);
-        float sat,red=0,blue=0;
-        if(mode==4){
-            // Cyan in the toe, warm key light. Keep skin away from the split-tone axis.
-            float low=1-smooth(25,137,v),high=smooth(109,217,v);
-            red=(-5.6f*low+5.2f*high)*(1-.6f*skin);
-            blue=(6.2f*low-6.3f*high)*(1-.6f*skin);
-            sat=.905f+.055f*mid-.12f*foliage+.11f*sky;
-        }else if(mode==5){
-            // Soft shoulder and mild warm bias with restrained magenta on complexions.
-            red=mid*(3.1f+1.5f*skin);blue=-mid*(2.8f+1.5f*foliage);
-            sat=.94f+.04f*mid-.105f*foliage-.05f*skin;
-        }else if(mode==1){
-            // Restrained greens, deeper mid-shadows and slightly cooler blues.
-            sat=1-.035f*mid-.09f*foliage+.035f*sky;
-            blue=1.8f*sky*mid;
-            red=.8f*skin;
-        }else if(mode==2){
-            // Gentle toe and shoulder, smooth complexion protection, neutral grey axis.
-            sat=1+.04f*mid-.055f*foliage-.08f*skin;
-            red=1.8f*skin+.8f*foliage;
-            blue=-1.45f*skin+1.1f*foliage;
-        }else{
-            sat=1+.18f*mid+.055f*sky+.03f*foliage;
-            red=1.6f*smooth(12,94,r-g)*mid;
-            blue=1.6f*sky*mid;
+        // Split tones taper at white. Saturated pixels are compressed to fit
+        // the output gamut by a single factor, so clipping doesn't shift hue.
+        float low=1-smooth(22,142,v),high=smooth(98,208,v)*(1-smooth(218,255,v));
+        float sat,red=0,green=0,blue=0;
+        switch(mode){
+            case 1: // Classic: dense shadows, muted olive greens, cool deep blues.
+                // Restrained chroma and a slight cool/warm crossover. Preserve red accents.
+                float crimson=smooth(22,105,r-g)*(1-skin);
+                sat=.72f-.20f*foliage+.16f*sky+.15f*skin+.21f*crimson;
+                red=mid*(4*skin+8*foliage-6*sky+3*crimson-3*low)+3*high;
+                green=-mid*(4*foliage+4*sky+2*crimson);
+                blue=mid*(6*sky-10*foliage+4*low)-6*high;
+                break;
+            case 2: // Natural: brighter midtones, warm skin, greens leaning away from yellow.
+                // Keep the grey axis neutral and roll off colour near specular whites.
+                sat=1+mid*(.125f-.17f*skin-.16f*foliage-.06f*sky);
+                red=mid*(5*skin-8*foliage-5*sky);
+                green=mid*(2*skin+6*sky+2*foliage);
+                blue=mid*(11*foliage-4*skin+2*sky);
+                break;
+            case 3: // Vivid: high local colour contrast, avoid overdriving already pure colours.
+                // Focus vibrance on moderately coloured surfaces. Don't amplify grey noise.
+                float colour=smooth(3,25,range)*(1-.82f*smooth(90,225,range));
+                sat=1+(.67f+.09f*sky+.035f*foliage)*mid*colour;
+                red=mid*(8*smooth(20,100,r-g)-4*sky+4*foliage);
+                green=mid*(2*foliage-3*sky);
+                blue=mid*(9*sky-5*foliage);
+                break;
+            case 4: // Film print: raised cyan toe, amber shoulder, restrained green channel.
+                sat=.80f+.06f*mid-.16f*foliage+.13f*sky;
+                red=(-13*low+13*high-6*sky*mid)*(1-.55f*skin);
+                green=4*low+2*high-4*foliage*mid;
+                blue=(14*low-17*high+5*sky*mid)*(1-.4f*skin);
+                break;
+            case 5: // Diffusion portrait: luminous mids, gentle rose tint, soft whites.
+                sat=.79f+.07f*mid-.18f*foliage;
+                red=mid*(9+2*skin);
+                green=-mid*(2+2*foliage);
+                blue=mid*(-3-4*skin)+3*low;
+                break;
+            default:throw new IllegalArgumentException("Unknown look");
         }
-        l+=(v-l)*skin*.48f;
-        sat+=(1-sat)*skin*.73f;
-        float dr=(r-v)*sat+red,dg=(g-v)*sat,db=(b-v)*sat+blue;
+        l+=(v-l)*skin*(mode==5?.21f:mode==2?.25f:.38f);
+        sat+=(1-sat)*skin*(mode==3?.80f:.68f);
+        float dr=(r-v)*sat+red,dg=(g-v)*sat+green,db=(b-v)*sat+blue;
         float hi=Math.max(dr,Math.max(dg,db)),lo=Math.min(dr,Math.min(dg,db));
         float scale=1;
         if(hi>255-l)scale=(255-l)/hi;

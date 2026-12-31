@@ -28,6 +28,15 @@ public class SceneCheck {
             }
             for(int i=0;i<256;i+=32)System.out.print((rgb[i]&255)+" ");System.out.println();
         }
-        System.out.println("model check OK");
+        for(float[] coeff:new float[][]{out,alt}){
+            int[][] scenes=new int[7][4096];
+            for(int i=0;i<7;i++){
+                for(int j=0;j<4096;j++)scenes[i][j]=0xff000000|((j>>8)*17<<16)|((j>>4&15)*17<<8)|(j&15)*17;
+                net.render(coeff,i,.54f).apply(scenes[i],4096);
+                for(int prev=0;prev<i;prev++)if(Arrays.equals(scenes[i],scenes[prev]))
+                    throw new AssertionError("AI lost selected filter "+i);
+            }
+        }
+        System.out.println("model check OK: all seven looks survive automatic colour");
     }
 }

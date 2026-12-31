@@ -109,7 +109,7 @@ final class Taste {
             float mid=4*t*(1-t),power=1-.68f*protect;
             float light=y+mid*(v[0]*.40f+v[3]*.004f*(y-126)*power+v[4]*.58f*(1-Tone.smooth(36,152,y)));
             light+=v[6]*.55f*Tone.smooth(126,223,y)*(1-Tone.smooth(211,255,y));
-            float temperature=v[1]*.27f*mid*power,sat=1+v[2]*.006f*power;
+            float temperature=(filter==6?0:v[1])*.27f*mid*power,sat=1+v[2]*.006f*power;
             lut[j]=0xff000000|(clip(light+(R-y)*sat+temperature)<<16)|
                 (clip(light+(G-y)*sat+temperature*.09f)<<8)|clip(light+(B-y)*sat-temperature);
         }
