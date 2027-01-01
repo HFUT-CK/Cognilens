@@ -9,7 +9,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
 
     <uses-permission android:name="android.permission.INTERNET"/>
-    <application android:usesCleartextTraffic="false" android:extractNativeLibs="true" android:label="拾光相机" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar" android:hardwareAccelerated="true">
+    <application android:usesCleartextTraffic="false" android:extractNativeLibs="true" android:label="@string/app_name" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar" android:hardwareAccelerated="true">
         <activity android:name=".MainActivity" android:screenOrientation="portrait" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

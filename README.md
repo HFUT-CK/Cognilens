@@ -1,4 +1,4 @@
-# 拾光相机 · LightCam
+# 知镜 · Cognilens
 
 **说出你想要的照片，让相机记住你喜欢的拍法。**
 
@@ -6,11 +6,11 @@
 >
 > “这次阴影亮一点，颜色淡一点，拍一张。”
 
-这两句话里，第一句说的是长期的拍照习惯，第二句只针对眼前这一张。拾光相机想把这种区别带进每一次按快门的过程。你可以用中文指挥相机，把喜欢的成片风格留下来，也可以随时改变主意。
+这两句话里，第一句说的是长期的拍照习惯，第二句只针对眼前这一张。知镜想把这种区别带进每一次按快门的过程。你可以用中文指挥相机，把喜欢的成片风格留下来，也可以随时改变主意。
 
 我们希望借助大模型理解自然语言和上下文的能力，探索下一代相机的交互方式。你负责表达想拍什么、喜欢什么样的光和颜色，相机把这些要求落实到具体的拍摄动作和成像参数上。
 
-**Android 6.0+** · **版本 1.11** · [使用指南](docs/GUIDE.md) · [从源码构建](#从源码构建) · [反馈问题](https://github.com/HFUT-CK/LightCam/issues)
+[Apache License 2.0](LICENSE) · [商标说明](TRADEMARKS.md) · **Android 6.0+** · **版本 1.11** · [使用指南](docs/GUIDE.md) · [从源码构建](#从源码构建) · [反馈问题](https://github.com/HFUT-CK/Cognilens/issues)
 
 ## 1.11 的实时滤镜
 
@@ -78,8 +78,8 @@
 需要 JDK 17、Android SDK Platform 35、Build Tools 35.0.0 和 Python 3.9 或更高版本。仓库附带 Gradle 8.9 Wrapper。可用 Android Studio 的 SDK Manager 安装 SDK，并配置 `ANDROID_HOME` 或根目录 `local.properties` 中的 `sdk.dir`。
 
 ```bash
-git clone https://github.com/HFUT-CK/LightCam.git
-cd LightCam
+git clone https://github.com/HFUT-CK/Cognilens.git
+cd Cognilens
 python tools/prepare_assets.py
 ```
 
@@ -102,7 +102,13 @@ python tools/prepare_assets.py
 - [ ] 补充传感器噪声标定，改进多帧对齐、RAW 降噪和色彩还原，降低显影耗时和内存占用。
 - [ ] 让用户更方便地比较、修改和撤销偏好，提升连续对话中对临时要求与长期习惯的理解。
 
-欢迎提交 [Issue](https://github.com/HFUT-CK/LightCam/issues) 或 Pull Request。定位问题时，请附上机型、系统版本、镜头倍率、拍摄模式、复现步骤和期望效果。语音问题可以附上口令和转写文本。请先移除 API Key、位置、个人照片等隐私信息。
+欢迎提交 [Issue](https://github.com/HFUT-CK/Cognilens/issues) 或 Pull Request。定位问题时，请附上机型、系统版本、镜头倍率、拍摄模式、复现步骤和期望效果。语音问题可以附上口令和转写文本。请先移除 API Key、位置、个人照片等隐私信息。
+
+## 许可与品牌
+
+本项目原创代码和文档按 [Apache License 2.0](LICENSE) 授权。再分发时请遵守许可第 4 条，保留适用的[署名及声明](NOTICE)。模型、字体、数据、库和构建工具各自适用其原有许可或使用条款。
+
+项目维护者保留对“知镜”、Cognilens 名称和项目标志依法享有的商标权益。可以合理说明项目来源，详情见[品牌与商标说明](TRADEMARKS.md)及许可证第 6 条。
 
 ## 代码与致谢
 

@@ -28,7 +28,7 @@ final class FrameDesign {
             g.text(model,58,49,w-590,35,.008f,true,0xff252724);
             g.text(time,59,97,w-600,19,.04f,false,0xff676960);
             g.circle(w-484,70,8,0xffdf7824);
-            g.text(details?params:"LIGHTCAM",w-455,70,401,24,.035f,true,0xff363934);
+            g.text(details?params:"COGNILENS",w-455,70,401,24,.035f,true,0xff363934);
             return;
         }
         g.rect(0,0,w,band(kind),WHITE);

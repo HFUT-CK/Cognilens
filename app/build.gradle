@@ -33,7 +33,7 @@ dependencies {
 def checkSpeechAssets = tasks.register('checkSpeechAssets') {
     doLast {
         if (!speechRuntime.isFile() || !dictationModel.isFile()) {
-            throw new GradleException('Run python tools/prepare_assets.py from the LightCam root before building.')
+            throw new GradleException('Run python tools/prepare_assets.py from the Cognilens root before building.')
         }
     }
 }
