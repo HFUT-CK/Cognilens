@@ -55,6 +55,17 @@ final class PhotoControl {
         if(max!=null&&key(CaptureRequest.SENSOR_FRAME_DURATION))
             b.set(CaptureRequest.SENSOR_FRAME_DURATION,Math.min(max,Math.max(33333333L,nanos)));
     }
+    boolean acceptsWB(int id){
+        return logical&&key(CaptureRequest.CONTROL_AWB_MODE)&&has(info.get(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES),id);
+    }
+    int steps(float ev){return compensation()?evRange.clamp(Math.round(ev/step.floatValue())):0;}
+    float actualEV(float ev){return compensation()?steps(ev)*step.floatValue():0;}
+    void guided(CaptureRequest.Builder b,Vision plan){
+        if(!logical||custom())return;
+        if(compensation())b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,steps(plan.ev));
+        int id=Vision.WB_ID[plan.wb];
+        if(id!=1&&acceptsWB(id))b.set(CaptureRequest.CONTROL_AWB_MODE,id);
+    }
     void apply(CaptureRequest.Builder b){
         if(!logical)return;
         if(fixed()){

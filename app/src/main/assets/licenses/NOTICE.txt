@@ -1,11 +1,11 @@
-知镜 Cognilens
-Copyright HFUT-CK and the Cognilens contributors
+听光语 Tingluyo
+Copyright HFUT-CK and the Tingluyo contributors
 
 Original project code and documentation are licensed under the Apache
 License, Version 2.0. Third-party components retain their own licenses
 and notices in app/src/main/assets/licenses/ (assets/licenses/ in the APK).
 
-The project names 知镜 and Cognilens and the project logo are used as
+The project names 听光语 and Tingluyo and the project logo are used as
 brand identifiers. Trademark rights, where held, are reserved by their
 respective owners. See Section 6 of the Apache License, Version 2.0.
 
@@ -14,7 +14,7 @@ Offline keyword detection uses sherpa-onnx 1.12.26 (Apache 2.0).
 https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.12.26
 Model from pkufool, Zipformer WenetSpeech 3.3M, 2024-01-01 epoch 99 int8 (Apache 2.0, as declared in model README).
 https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models
-Encoder, decoder and joiner files were renamed. Custom Chinese keyword list by Cognilens.
+Encoder, decoder and joiner files were renamed. Custom Chinese keyword list by Tingluyo.
 Kotlin standard library 2.1.21, JetBrains and Kotlin contributors, Apache 2.0.
 https://github.com/JetBrains/kotlin
 ONNX Runtime, Microsoft and contributors, MIT license. Bundled as part of the sherpa-onnx Android runtime. See accompanying licenses.
@@ -30,19 +30,19 @@ https://storage.googleapis.com/play_public/supported_devices.csv
 OpenCV Android 4.12.0 (Apache License 2.0, see OpenCV.txt and OpenCV-3rdparty.txt)
 https://github.com/opencv/opencv/tree/4.12.0
 https://repo.maven.apache.org/maven2/org/opencv/opencv/4.12.0/
-Cognilens imaging code uses optical flow, affine registration, Gaussian filtering, image warps and Mertens exposure fusion.
+Tingluyo imaging code uses optical flow, affine registration, Gaussian filtering, image warps and Mertens exposure fusion.
 
 Image-Adaptive-3DLUT, Hui Zeng, Jianrui Cai, Lida Li, Zisheng Cao and Lei Zhang.
 Learning Image-adaptive 3D Lookup Tables for High Performance Photo Enhancement in Real-time.
 https://github.com/HuiZeng/Image-Adaptive-3DLUT/tree/b491f6df64a588864739a157db271e5c848e1805
 Apache-2.0. See Image-Adaptive-3DLUT.txt. Paired sRGB classifier converted to ONNX at
 256x256, with resize handled by OpenCV. The three basis LUTs are stored as little-endian
-float32. Cognilens applies bounded residuals and separate tone transforms.
+float32. Tingluyo applies bounded residuals and separate tone transforms.
 
 PMRID: Practical Deep Raw Image Denoising on Mobile Devices, ECCV 2020.
 https://github.com/MegEngine/PMRID/tree/8ebb9e8e96559881dee957f34243933c5beb77dd
 Apache License 2.0, see PMRID-Apache-2.0.txt.
 Published torch_pretrained.ckp converted to ONNX opset 12 for 192x192 four-plane
-inputs. Cognilens implements the reference noise transform in Java, adapts it to
+inputs. Tingluyo implements the reference noise transform in Java, adapts it to
 Camera2 capture metadata, and applies a tiled, blended reconstruction. Upstream
 training code and benchmark images are not bundled.

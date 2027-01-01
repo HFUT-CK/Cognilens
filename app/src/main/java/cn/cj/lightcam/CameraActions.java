@@ -26,7 +26,7 @@ final class CameraActions {
     String state(){
         return String.format(Locale.ROOT,"镜头=%s 模式=%s 录像中=%s 当前倍率=%.2f 范围=%.2f~%.2f 滤镜=%s 水印=%s 补光=%s 录像收音=%s",
             h.front?"front":"back",h.movie?"video":"photo",h.recording,h.zoom,h.minimum,h.maximum,
-            Look.NAMES[h.liveRecipe().style(h.style)],new String[]{"off","leica","hasselblad","cinema","gallery"}[h.stamp],h.torch,!h.mute)+" 风格="+h.liveRecipe().describe();
+            Look.NAMES[h.liveRecipe().style(h.style)],new String[]{"off","leica","hasselblad","cinema","gallery"}[h.stamp],h.torch,!h.mute)+" 风格="+h.liveRecipe().describe()+" 画质="+(h.movie?"视频":h.modeId==-1?"标准":h.modeName());
     }
     void start(Commands plan){
         cancel();
@@ -99,7 +99,14 @@ final class CameraActions {
         if(p.filter>=0||p.watermark>=0)h.looks();
         if(p.zoom>0)h.aim(p.zoom);
         h.paint();
-        if(!p.shoots()){cancel();h.say(styleMessage!=null?styleMessage:"已应用设置 · "+Look.NAMES[h.liveRecipe().style(h.style)]);return;}
+        if(!p.shoots()){
+            cancel();
+            String result=styleMessage==null?"":styleMessage;
+            if(p.filter>=0)result="滤镜 · "+Look.NAMES[p.filter]+(result.isEmpty()?"":" · "+result);
+            if(p.watermark>=0)result="水印 · "+VoiceSettings.BORDERS[h.stamp]+(result.isEmpty()?"":" · "+result);
+            h.say(result.isEmpty()?"已应用设置":result);
+            return;
+        }
         ready(p,id,gen,SystemClock.elapsedRealtime()+5200);
     }
     void ready(Commands p,int id,int gen,long due){

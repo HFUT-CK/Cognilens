@@ -1,4 +1,4 @@
-"""Export the published sRGB classifier and three basis LUTs for the Cognilens photo renderer.
+"""Export the published sRGB classifier and three basis LUTs for the Tingluyo photo renderer.
 Run python export_color.py path/to/pretrained_models/sRGB path/to/app/src/main/assets/imaging
 Requires PyTorch and onnx. Keep the matching upstream license.
 """

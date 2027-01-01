@@ -35,9 +35,9 @@ final class Taste {
     }
     static class Edit {
         int topic=-1;int[] delta=new int[LABEL.length];
-        boolean save,once,reset,copy,previous;
+        boolean save,once,reset,revert,copy,previous;
         boolean has(){
-            if(topic>=0||save||reset||copy||previous)return true;
+            if(topic>=0||save||reset||revert||copy||previous)return true;
             for(int d:delta)if(d!=0)return true;
             return false;
         }
@@ -51,7 +51,8 @@ final class Taste {
     static boolean has(String s,String... terms){for(String key:terms)if(s.contains(key))return true;return false;}
     static Edit parse(String s){
         Edit e=new Edit();
-        if(has(s,"关闭个性化","关闭我的风格","恢复默认风格","还原个人风格")){e.reset=true;return e;}
+        if(has(s,"取消临时调整","恢复已存风格","恢复已保存的风格","回到已存设置")){e.revert=true;return e;}
+        if(has(s,"恢复默认设置","恢复原本设置","恢复原来的设置","恢复出厂风格","关闭个性化","关闭我的风格","恢复默认风格","还原个人风格")){e.reset=true;return e;}
         if(has(s,"人像","拍人","自拍风格","拍小孩","拍孩子","拍娃"))e.topic=1;
         else if(has(s,"风光","风景","山水","日落","夕阳","旅行风格"))e.topic=2;
         else if(has(s,"美食","拍菜","食物","甜品"))e.topic=3;
@@ -79,9 +80,9 @@ final class Taste {
         if(has(s,"肤色自然","自然肤色","保护肤色","真实肤色","人像自然","皮肤自然"))e.delta[5]=42;
         if(has(s,"奶油感","奶油色","日系","小清新")){e.delta[0]=n;e.delta[1]=n/2;e.delta[2]=-n;e.delta[3]=-n;e.delta[4]=n;}
         if(has(s,"胶片感","复古","电影感")){e.delta[2]=-n;e.delta[3]=n;e.delta[4]=-n;}
-        e.once=has(s,"这次","这一张","这张","这回","仅一次","下张","下一张","临时","只拍一次");
+        e.once=has(s,"这次","这一张","这张","这回","仅这一次","仅一次","下张","下一张","临时","只拍一次");
         e.previous=has(s,"上一张的风格","喜欢刚才","喜欢上一张","沿用上一张","上一张太","刚才那张","上一张的效果","和上次一样","上一张有点");
-        e.copy=has(s,"这个风格","这种风格","当前风格","这样的风格","照这个","沿用现在");
+        e.copy=(e.topic<0&&has(s,"记住","以后都这样","以后就这样","保存风格","设为默认"))||has(s,"这个风格","这种风格","当前风格","这样的风格","照这个","沿用现在");
         e.save=!e.once&&(has(s,"记住","以后","每次","一直用","我喜欢","我偏爱","保存风格","存为","设为默认","喜欢上一张","喜欢刚才")&&
             (e.has()||has(s,"我的风格","滤镜","风格","记住当前","记住设置")));
         return e.has()?e:null;

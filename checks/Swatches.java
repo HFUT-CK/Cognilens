@@ -27,7 +27,7 @@ public class Swatches {
         int[] styles={0,1,3,2,4,5,6};
         String[] group={"灰阶","肤色","红色","绿色","蓝色","高饱和色"};
         int[][] stops={{0,0x808080,0xffffff},{0x553326,0xc68460,0xffe0bf},{0x511625,0xc2382c,0xff9a7b},{0x163629,0x53843c,0xc3d594},{0x102b46,0x3285b4,0xc1e4fa}};
-        label(g,"知镜 Cognilens",56,74,31,Font.BOLD,0xf2eee8);
+        label(g,"听光语 Tingluyo",56,74,31,Font.BOLD,0xf2eee8);
         label(g,"1.11    /    固定滤镜对比    /    关闭 AI 调色",346,73,23,0,0xc3c8cc);
         label(g,"相同输入    ·    sRGB",1510,74,19,0,0xa5adb5);
         int w=212,h=76;

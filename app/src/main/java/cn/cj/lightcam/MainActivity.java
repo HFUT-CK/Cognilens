@@ -37,6 +37,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
     Taste shotRecipe,editing;
     int shotFilter;
     Taste liveRecipe(){
+        if(director!=null&&director.applied&&!movie)return director.grade;
         return movie?tastes.forVideo():tastes.photo(front,modeId==Fusion.NIGHT||dimScene,false);
     }
     void displayLook(Taste t){
@@ -105,6 +106,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
     final Voice voice=new Voice(this);
     boolean voiceEnabled;
     Dialogue assistant;
+    Director director;
     void voiceText(String s){
         if(audio==null)return;
         audio.setImageDrawable(new Glyph(Glyph.MIC,voiceEnabled&&allowed(MIC)&&!voice.failed));
@@ -214,6 +216,8 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         setting(selector=icon(Glyph.LENS,"镜头列表"),"选择镜头");
         setting(quality=icon(Glyph.QUALITY,"照片画质"),"照片画质");
         soundCaption=setting(sound=icon(Glyph.SOUND,"视频声音"),"录像收音");
+        ImageButton guide=icon(Symbols.GUIDE,"构图指导");
+        setting(guide,"构图");guide.setOnClickListener(v->director.start(""));
         ImageButton chat=icon(Symbols.CHAT,"相机对话");
         setting(chat,"对话");chat.setOnClickListener(v->assistant.open(false));
         ImageButton api=icon(Symbols.AI,"模型 API");
@@ -233,13 +237,14 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         styles.setImageDrawable(new Glyph(Glyph.FILTER,effective>0||custom.active()));
         styles.setContentDescription("滤镜 · "+Look.NAMES[effective]+" · "+tastes.name());
         frames.setImageDrawable(new Glyph(Glyph.FRAME,stamp>0));
-        frames.setContentDescription("水印 · "+new String[]{"关闭","徕卡白边","哈苏白边","电影黑边","画廊参数条"}[stamp]);
+        frames.setContentDescription("水印 · "+VoiceSettings.BORDERS[stamp]);
         if(status!=null)paint();
         getPreferences(0).edit().putInt("look",style).putInt("border",stamp).apply();
 
     }
     void styleMenu(){
         if(busy())return;
+        if(director.applied)director.end(true);
         new AlertDialog.Builder(this).setTitle("滤镜 · "+tastes.name()).setSingleChoiceItems(Look.NAMES,liveRecipe().style(style),
             (d,i)->{tastes.filter(i);d.dismiss();say(Look.NAMES[i]+(basicPreview?" · 简化预览":""));})
             .setNeutralButton("我的风格",(d,i)->tastes.show())
@@ -248,7 +253,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
     }
     void frameMenu(){
         if(busy())return;
-        String[] titles={"关闭","徕卡白边","哈苏白边","电影黑边","画廊参数条"};
+        String[] titles=VoiceSettings.BORDERS;
         new AlertDialog.Builder(this).setTitle("水印 · 仅成片显示")
             .setSingleChoiceItems(titles,stamp,(d,i)->{stamp=i;looks();d.dismiss();})
             .setNeutralButton("机型名称",(d,i)->modelName())
@@ -288,7 +293,9 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
                 if(!multi&&e.getActionMasked()==MotionEvent.ACTION_UP){
                     float dx=e.getX()-startX,dy=e.getY()-startY;
                     if(Math.abs(dx)>dp(54)&&Math.abs(dx)>Math.abs(dy)*1.5f)mode(dx>0);
-                    else if(Math.abs(dx)+Math.abs(dy)<dp(18))focusAt(e.getX(),e.getY());
+                    else if(Math.abs(dx)+Math.abs(dy)<dp(18)){
+                        director.pin(e.getX(),e.getY());focusAt(e.getX(),e.getY());
+                    }
                 }
                 return true;
             }
@@ -431,6 +438,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         surface.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(zoomBar!=null)positionZoom();});
         controls();
         assistant=new Dialogue(this);
+        director=new Director(this);
         frame.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if((r-l!=or-ol)||(b-t!=ob-ot))fitPreview();});
         LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER);head.setPadding(0,dp(8),0,0);
         frame.addView(head,new FrameLayout.LayoutParams(-1,dp(38),Gravity.TOP));
@@ -559,7 +567,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
     @Override protected void onPause(){
         active=false;if(assistant!=null&&!assistant.waitingPerm)assistant.pause();requestedPhoto=-1;sensor.disable();if(recording)stop();close();super.onPause();
     }
-    @Override protected void onDestroy(){if(assistant!=null)assistant.destroy();voice.close();io.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){if(director!=null)director.destroy();if(assistant!=null)assistant.destroy();voice.close();io.shutdown();super.onDestroy();}
     public void onSurfaceTextureAvailable(SurfaceTexture t,int w,int h){ready=true;if(allowed(CAM))open();}
     public void onSurfaceTextureSizeChanged(SurfaceTexture t,int w,int h){}
     public boolean onSurfaceTextureDestroyed(SurfaceTexture t){ready=false;if(recording)stop();close();return true;}
@@ -652,6 +660,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         encoder=null;
     }
     void close(){
+        if(director!=null)director.end(false);
         generation++;opening=false;starting=false;taking=false;torch=false;sharedMic=false;
         if(sharedSound!=null){voice.sound=null;sharedSound.close();sharedSound=null;}
         endSession();
@@ -764,6 +773,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(tastes.manager.result(code,result,data))return;
         if(code!=181||result!=RESULT_OK||data==null||data.getData()==null)return;
         final Uri picked=data.getData();
         if(!"content".equals(picked.getScheme())){say("请选择相册中的 JPEG");return;}
@@ -815,7 +825,15 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         if(RawOutput.neural(modeId))return modeId==RawOutput.AI?"RAW AI":"RAW AI · 3 帧";
         return (control.custom()?"M  ":"")+(modeId<-1?Fusion.name(modeId):"");
     }
-    void qualityMenu(){
+    void selectQuality(int id){
+        if(busy()||modeId==id)return;
+        modeId=id;
+        if(modeId>=0){control.reset();zoom=goal=1;}
+        if(RawOutput.neural(modeId))say("固定 1× · 请等 RAW 显影进度结束后再退出");
+        open();
+    }
+    void qualityMenu(){qualityMenu(null);}
+    void qualityMenu(String requested){
         if(busy()||!live)return;
         if(movie){say("切回照片模式后可以调整照片画质");return;}
         ArrayList<Integer> ids=new ArrayList<>();
@@ -850,11 +868,14 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
             names[n]=id==RawOutput.AI?"RAW AI 降噪 · 单帧":id==RawOutput.STACK?"RAW AI 降噪 · 3 帧":id==RawOutput.MODE?"RAW + JPEG · 另存 DNG":id>=0?"厂商"+Vendor.name(id):Fusion.name(id)+" · "+Fusion.count(id)+" 帧";
         }
         String pixels=actualPhoto==null?"":actualPhoto.getWidth()+" × "+actualPhoto.getHeight();
+        if(requested!=null){
+            int index=VoiceSettings.qualityIndex(names,requested);
+            if(index<0){say("当前镜头不支持"+requested+"，画质保持不变");return;}
+            if(modeId==ids.get(index)){say("当前画质 · "+requested);return;}
+            selectQuality(ids.get(index));return;
+        }
         new AlertDialog.Builder(this).setTitle("照片画质  "+pixels).setSingleChoiceItems(names,ids.indexOf(modeId),(d,i)->{
-            d.dismiss();if(busy()||modeId==ids.get(i))return;modeId=ids.get(i);
-            if(modeId>=0){control.reset();zoom=goal=1;}
-            if(RawOutput.neural(modeId))say("固定 1× · 请等 RAW 显影进度结束后再退出");
-            open();
+            d.dismiss();selectQuality(ids.get(i));
         }).setPositiveButton("手动控制",(d,i)->control.show(this))
         .setNeutralButton("镜头能力",(d,i)->new AlertDialog.Builder(this).setTitle("当前配置")
             .setMessage(Look.model()+"\n"+current.title+"\nJPEG  "+pixels+"\n"+control.summary()+"\n"+rawNote+(modeId==RawOutput.MODE?"\n另存未加滤镜和水印的 DNG 原片":"")+
@@ -955,7 +976,10 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         }
         if(!supports(mode)&&supports(CaptureRequest.CONTROL_AF_MODE_AUTO))mode=CaptureRequest.CONTROL_AF_MODE_AUTO;
         if(supports(mode))b.set(CaptureRequest.CONTROL_AF_MODE,mode);
-        if(!movie)control.apply(b);
+        if(!movie){
+            control.apply(b);
+            if(director.applied&&director.controls())control.guided(b,director.plan);
+        }
         if(torch)b.set(CaptureRequest.FLASH_MODE,CaptureRequest.FLASH_MODE_TORCH);
         return b;
     }
@@ -1094,6 +1118,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         }
     }
     void beginMovie(){
+        director.end(false);
         starting=true;attempt=0;sharedMic=voiceEnabled&&voice.audioRate()>0;
         paint();
         if(sharedMic){configure(true);return;}
@@ -1126,6 +1151,8 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
             beginMovie();return;
         }
         if(rawProgress!=null||pending.get()>=(modeId<-1?1:2)){say("正在处理上一张照片，请稍等");return;}
+        if(director.reviewing||director.running&&(!director.guiding()||director.orientation!=angle))director.end(true);
+        if(director.applied&&Math.abs(goal-zoom)>.01f){say("正在调整倍率，请稍后拍照");return;}
         taking=true;submitted=false;ui.removeCallbacks(tickZoom);goal=zoom;paint();
         shotTime=Look.time();shotAngle=outputAngle();
         shotRecipe=liveRecipe();shotFilter=shotRecipe.style(style);
@@ -1159,7 +1186,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         if(token!=shotId||!taking)return;
         if(extension!=null){standard();return;}
         if(enhanced){shoot(token,false);return;}
-        taking=false;paint();say("此镜头拍照失败");
+        taking=false;director.end(true);paint();say("此镜头拍照失败");
     }
     // Only touch capture state on the camera UI handler. Never use acquireLatestImage for bursts.
     void photoArrived(ImageReader source){
@@ -1185,7 +1212,7 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         }
     }
     void finishShot(){
-        framesInFlight=null;expected=1;autoBracket=false;taking=false;waiting=false;paint();
+        framesInFlight=null;expected=1;autoBracket=false;taking=false;waiting=false;director.finish();paint();
     }
     void interruptedShot(String reason){
         if(raw!=null){raw.failed();return;}
@@ -1243,6 +1270,8 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
             if(modeId<-1&&enhanced){
                 if(modeId==Fusion.AUTO){
                     selectedEffect=AutoShot.choose(initialPreview,samplePreview(),control.gain(),control.nanos(),control.bracket(),control.manualExposure());
+                    if(director.useHDR()&&control.nanos()<45000000L&&(control.bracket()||control.compensation()))
+                        selectedEffect=Fusion.HDR;
                     initialPreview=null;
                 }
                 expected=Fusion.count(selectedEffect);
@@ -1339,7 +1368,8 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
         final float ai=(external||job!=null||modeId==Fusion.AUTO)?strength*.01f:0;
         final boolean compare=job!=null||external||keepPair&&!original&&videoFile==null&&(burst!=null||recipe.active()||filter!=0);
         if(compare&&!external&&job==null)save(jpeg,null,null,null,101,fileId);
-        if(!original&&videoFile==null)tastes.consumed(recipe);
+        final Director.Review guided=original||external||videoFile!=null?null:director.take(recipe);
+        if(!original&&videoFile==null)tastes.consumed(guided!=null&&director.applied?tastes.get():recipe);
         if(videoFile==null)pending.incrementAndGet();
         io.execute(()->{
             boolean film=videoFile!=null;
@@ -1449,9 +1479,12 @@ public class MainActivity extends Activity implements TextureView.SurfaceTexture
                 }
                 if(!original&&!film){
                     boolean applied=media!=null;
-                    ui.post(()->tastes.last=applied?recipe.withFilter(filter):Taste.initial(0).withFilter(0));
+                    Taste actual=applied?recipe.withFilter(filter):Taste.initial(0).withFilter(0);
+                    ui.post(()->tastes.last=actual);
+                    director.saved(guided,media,jpeg,rotationAtShot,actual);
                 }
             }catch(Exception|OutOfMemoryError e){
+                director.failed(guided);
                 if(dest!=null)try{cr.delete(dest,null,null);}catch(Exception ignored){}
                 if(legacy!=null)legacy.delete();
                 if(job!=null)android.util.Log.w("LightCam","RAW output failed",e);

@@ -168,7 +168,7 @@ final class Look {
         ex.setAttribute("Orientation","1");
         ex.setAttribute("ImageWidth",Integer.toString(width));
         ex.setAttribute("ImageLength",Integer.toString(height));
-        ex.setAttribute("Software","Cognilens 1.11");
+        ex.setAttribute("Software","Tingluyo 1.13.0");
         ex.saveAttributes();
     }
     // A single output buffer plus a strip decoder. Do not shrink the source for effects.
@@ -188,7 +188,7 @@ final class Look {
         if(label==null){
             String shot=ex==null?null:ex.getAttribute("DateTimeOriginal");
             String cam=ex==null?null:ex.getAttribute("Model");
-            label=cam==null||cam.trim().isEmpty()?"Cognilens":cam;
+            label=cam==null||cam.trim().isEmpty()?"Tingluyo":cam;
             when=shot==null?"":shot;
         }
         boolean mirror=orientation==2||orientation==4||orientation==5||orientation==7;

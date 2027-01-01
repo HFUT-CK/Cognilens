@@ -96,7 +96,7 @@ final class Dialogue {
     }
     void settings(){
         if(h.busy()||!h.active)return;
-        dismiss();camera.cancel();h.showTools(false);
+        dismiss();camera.cancel();h.director.end(true);h.showTools(false);
         LinearLayout root=column();
         root.addView(text("模型 API",21,FG));
         CheckBox use=new CheckBox(h);use.setText("启用在线模型对话");use.setTextColor(FG);use.setChecked(prefs.enabled());
@@ -108,7 +108,7 @@ final class Dialogue {
         key.setHint(prefs.p.contains("box")?"密钥已加密保存，留空可继续使用":"请粘贴自己的密钥");
         CheckBox auto=new CheckBox(h);auto.setChecked(prefs.automatic());
         auto.setText("语音转写完成后自动发送并执行");auto.setTextColor(FG);root.addView(auto,-1,dp(50));
-        root.addView(text("在线时会向上方服务发送输入文字、最近四轮对话和相机设置。不会发送照片、视频或录音。测试连接也可能产生费用。",12,DIM));
+        root.addView(text("普通对话发送文字、最近四轮对话和相机设置。构图单独确认后才发送缩略图和风格参数。使用支持图像的模型，如 deepseek-flash。不会发送视频或录音。调用可能收费。",12,DIM));
         TextView note=label(root,"密钥仅保存在本机，修改地址须重新输入。");
         LinearLayout line=row(root,54);TextView test=button("测试连接",false),save=button("保存",true);
         slot(line,test);slot(line,save);
@@ -224,14 +224,40 @@ final class Dialogue {
         if(msg.matches("(?is).*(?:sk-[a-z0-9_-]{12,}|bearer\\s+\\S{12,}).*")){
             status.setText("请在模型 API 设置里填写密钥，不要发到对话中");return;
         }
-        if(msg.equals("我的风格")||msg.equals("当前风格")){
-            Commands show=new Commands();show.reply=h.tastes.get().describe()+" · "+Look.NAMES[h.tastes.get().style(h.style)];
+        String command=Commands.tidy(msg).replaceAll("[，,。！!\\s]","");
+        if(Director.handles(command)){
+            dismiss();h.director.voice(command,msg);return;
+        }
+        if(command.matches("查看已存风格|风格管理|我的风格库|查看风格库|查看已保存的风格")){
+            if(h.busy()){status.setText("拍摄结束后可以查看");return;}
+            dismiss();h.tastes.manager.show();return;
+        }
+        if(command.matches("查看历史版本|恢复历史版本|恢复上一个版本")){
+            if(h.busy()){status.setText("拍摄结束后可以查看");return;}
+            dismiss();h.tastes.manager.history();return;
+        }
+        if(command.matches("取消临时调整|恢复已存风格|恢复已保存的风格|回到已存设置|恢复原本设置|恢复默认设置|恢复原来的设置|恢复默认风格|关闭个性化|记住|记住当前风格|以后都这样|以后就这样")){
+            handle(msg,Commands.local(command,h.zoom,h.recording));return;
+        }
+        if(command.equals("我的风格")||command.equals("当前风格")){
+            Commands show=new Commands();show.reply=h.liveRecipe().describe()+" · "+Look.NAMES[h.liveRecipe().style(h.style)];
             handle(msg,show);return;
         }
+        if(command.equals("当前设置")||command.equals("当前状态")){
+            handle(msg,VoiceSettings.note(camera.state()));return;
+        }
+        VoiceSettings spoken=new VoiceSettings(msg);
+        String quality=spoken.quality();
+        if(quality!=null||command.matches("打开画质设置|照片画质|画质设置|打开照片画质")){
+            if(h.busy()||h.movie||!h.live){status.setText("请在照片取景就绪后调整画质");return;}
+            dismiss();h.qualityMenu(quality);return;
+        }
+        if(!Commands.caution(command)&&spoken.text.matches(".*(?:画质|hdr|raw|多帧降噪|手持夜景|细节增强|自动增强).*")){
+            status.setText("请单独说画质选项，如「切换到标准画质」或「打开画质设置」。未更改设置。");return;
+        }
+        Commands direct=spoken.direct(h.zoom,h.recording);
+        if(direct!=null){handle(msg,direct);return;}
         if(!prefs.enabled()){
-            if(msg.equals("当前设置")||msg.equals("当前状态")){
-                Commands statusOnly=new Commands();statusOnly.reply=camera.state();handle(msg,statusOnly);return;
-            }
             handle(msg,Commands.local(msg,h.zoom,h.recording));return;
         }
         try{
@@ -245,11 +271,11 @@ final class Dialogue {
                 if(start!=h.generation||!h.active||!dialog.getWindow().getDecorView().hasWindowFocus()){
                     status.setText("相机状态已变化，未执行操作");return;
                 }
-                if(p.hasWork()&&Commands.caution(msg)){
-                    status.setText("可能是提问或否定句，未执行操作。请直接说明所需设置。");return;
+                if(Commands.caution(msg)){
+                    if(p.hasWork()){status.setText("可能是提问或否定句，未执行操作。请直接说明所需设置。");return;}
+                    handle(msg,p);return;
                 }
-                p.personalize(msg);
-                handle(msg,p);
+                handle(msg,spoken.reconcile(p,h.zoom,h.recording));
             });
         }catch(IOException e){status.setText(e.getMessage());}
     }
@@ -259,6 +285,8 @@ final class Dialogue {
         while(history.size()>8){history.remove(0);history.remove(0);}
         compose.setText("");render();
         if(!p.hasWork()){status.setText("可以继续对话");return;}
+        if(h.director.applied&&(p.filter>=0||p.taste!=null||p.zoom>0||p.lens>=0||p.mode>=0))
+            h.director.end(true);
         dismiss();camera.start(p);
     }
 }

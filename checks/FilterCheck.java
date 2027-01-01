@@ -75,9 +75,9 @@ public final class FilterCheck {
         Graphics2D g=page.createGraphics();
         g.setColor(new Color(0x121415));g.fillRect(0,0,page.getWidth(),page.getHeight());
         g.setColor(new Color(0xf1eee7));g.setFont(new Font("Microsoft YaHei",Font.BOLD,30));
-        g.drawString("知镜 Cognilens     /     同一场景 · 六种风格",24,50);
+        g.drawString("听光语 Tingluyo     /     同一场景 · 六种风格",24,50);
         g.setFont(new Font("Microsoft YaHei",Font.PLAIN,22));
-        g.drawString("Cognilens 1.11     ·     已关闭 AI 调色和个性化",1550,50);
+        g.drawString("Tingluyo 1.13.0     ·     已关闭 AI 调色和个性化",1550,50);
         int[][] all=new int[7][];
         for(int style=0;style<=6;style++){
             int[] rgb=process(src,style,128,Taste.initial(0));all[style]=rgb;

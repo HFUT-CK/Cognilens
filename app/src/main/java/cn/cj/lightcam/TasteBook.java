@@ -12,64 +12,101 @@ final class TasteBook {
     private Taste current,once;
     Taste last;
     boolean explicit;
+    StyleMemory memory;
+    final StyleManager manager;
     TasteBook(MainActivity h){
         this.h=h;prefs=h.getSharedPreferences("photo_recipes",0);
-        int active=prefs.getInt("active",-1);
-        current=active>=0&&active<Taste.NAMES.length?load(active):Taste.initial(0);
+        manager=new StyleManager(this);
+        // Keep the 1.11 keys so upgrading preserves every existing topic.
+        Taste[] saved=new Taste[Taste.NAMES.length];
+        for(int i=0;i<saved.length;i++)if(prefs.contains("preset"+i))
+            saved[i]=Taste.decode(i,prefs.getString("preset"+i,""));
+        memory=new StyleMemory(saved,prefs.getInt("active",-1),prefs.getInt("baseFilter",h.style),prefs.getBoolean("match",false));
+        h.style=memory.base;
+        current=memory.selected();
     }
-    Taste load(int slot){return Taste.decode(slot,prefs.getString("preset"+slot,""));}
+    Taste load(int slot){return memory.load(slot);}
+    // Archive the entire previous profile set in the same edit as the new values.
+    private void persist(StyleMemory next){
+        if(memory.same(next))return;
+        SharedPreferences.Editor e=prefs.edit();
+        for(int k=StyleMemory.LIMIT-1;k>0;k--)
+            e.putString("history"+k,prefs.getString("history"+(k-1),null));
+        e.putString("history0",System.currentTimeMillis()+"|"+memory.encode());
+        for(int i=0;i<next.saved.length;i++){
+            if(next.saved[i]==null)e.remove("preset"+i);
+            else e.putString("preset"+i,next.saved[i].encode());
+        }
+        e.putInt("active",next.active).putInt("baseFilter",next.base).putBoolean("match",next.match).apply();
+        memory=next;
+    }
+    void replace(StyleMemory next){replace(next,false);}
+    private void replace(StyleMemory next,boolean pin){
+        persist(next);
+        current=memory.selected();h.style=memory.base;once=null;explicit=pin;h.looks();
+    }
+    String revert(){
+        replace(memory);
+        return "已取消临时调整 · "+name();
+    }
+    void activate(Taste t){
+        replace(memory.save(t,memory.match),true);
+        h.say("已设为常用 · "+Taste.NAMES[t.topic]);
+    }
     Taste photo(boolean selfie,boolean night,boolean imported){
-        if(once!=null||explicit||imported||!prefs.getBoolean("match",false))return get();
-        if(selfie&&prefs.contains("preset1"))return load(1);
-        if(night&&prefs.contains("preset4"))return load(4);
+        if(once!=null||explicit||imported||!memory.match)return get();
+        if(selfie&&memory.saved[1]!=null)return load(1);
+        if(night&&memory.saved[4]!=null)return load(4);
         return get();
     }
     Taste forVideo(){return current;}
     Taste get(){return once==null?current:once;}
-    String name(){return (once!=null?"仅下张 · ":"")+Taste.NAMES[get().topic];}
+    String name(){return (once!=null&&!h.movie?"仅下张 · ":"")+Taste.NAMES[h.liveRecipe().topic];}
     void consumed(Taste intended){
         if(once==intended){once=null;h.looks();}
     }
     void filter(int id){
         if(once!=null&&!h.movie)once=once.withFilter(id);
         else{
-            Taste visible=h.liveRecipe();
-            explicit=true;current=visible.withFilter(id);h.style=id;
-            if(prefs.getInt("active",-1)==current.topic)
-                prefs.edit().putString("preset"+current.topic,current.encode()).apply();
+            // Trying a different filter must never overwrite a stored topic.
+            current=h.liveRecipe().withFilter(id);explicit=true;
+            if(memory.active<0&&!current.active()){
+                persist(new StyleMemory(memory.saved,-1,id,memory.match));
+                h.style=id;
+            }
         }
         h.looks();
     }
-    void set(Taste t,boolean save,boolean next){
+    void set(Taste t,boolean next){
         if(next)once=t;
-        else{
-            current=t;once=null;explicit=!save;
-            if(save)prefs.edit().putInt("active",t.topic).putString("preset"+t.topic,t.encode()).apply();
-        }
+        else{current=t;once=null;explicit=true;}
         h.looks();
     }
-    void off(){
-        prefs.edit().remove("active").remove("match").apply();explicit=false;current=Taste.initial(0);once=null;h.style=0;h.looks();
-    }
+    void off(){replace(memory.defaults());}
     String apply(Taste.Edit edit,int filter){
-        if(edit.reset){off();return "已关闭个性化，已存方案仍可选择";}
+        if(edit.reset){off();return "已恢复默认风格，已存方案仍可选择";}
+        if(edit.revert)return revert();
         if(edit.previous&&last==null)return "还没有上一张照片的风格";
-        Taste pick=edit.make(get(),load(edit.topic<0?0:edit.topic),last,filter);
-        if(edit.save&&pick.filter<0)pick=pick.withFilter(h.style);
-        set(pick,edit.save,edit.once);
+        Taste pick=edit.make(h.liveRecipe(),load(edit.topic<0?0:edit.topic),last,filter);
+        if(edit.save){
+            replace(memory.save(pick,memory.match),true);
+        }else set(pick,edit.once);
         return (edit.once?"仅下一张 · ":edit.save?"已记住 · ":"本次使用 · ")+pick.describe();
     }
     void saveLast(){
         if(last==null){h.say("没有可保存的风格");return;}
         new AlertDialog.Builder(h).setTitle("将这张的调色保存到").setItems(Taste.NAMES,(d,i)->{
-            set(new Taste(i,last.filter,last.v),true,false);h.say("已记住"+Taste.NAMES[i]+"风格");
+            activate(new Taste(i,last.filter,last.v));
         }).setNegativeButton("取消",null).show();
     }
     void show(){
         if(h.busy())return;
         LinearLayout page=new LinearLayout(h);page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(h.dp(20),h.dp(4),h.dp(20),h.dp(8));
-        TextView tip=h.label("按题材保存调色。也可说“以后拍人像，暖一点，肤色自然”。",14);
+        Button manage=new Button(h);
+        manage.setText("风格管理   ·   已存 "+memory.count()+" 套   /   历史与备份");
+        page.addView(manage,-1,h.dp(50));
+        TextView tip=h.label("说“以后都这样”可以记住当前风格。临时调整不会覆盖已存方案。",14);
         tip.setTextColor(0xffc5c5c5);tip.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);page.addView(tip);
         final Taste[] draft={h.liveRecipe()};
         Button choose=new Button(h);Button filter=new Button(h);
@@ -109,7 +146,7 @@ final class TasteBook {
         filter.setOnClickListener(v->new AlertDialog.Builder(h).setTitle("基础滤镜").setItems(Look.NAMES,(d,i)->{
             draft[0]=draft[0].withFilter(i);update.run();
         }).show());
-        Switch match=new Switch(h);match.setChecked(prefs.getBoolean("match",false));
+        Switch match=new Switch(h);match.setChecked(memory.match);
         match.setText("自动匹配已存的自拍人像和夜景");match.setTextSize(14);
         page.addView(match,-1,h.dp(54));
         Button reset=new Button(h);reset.setText("恢复这类题材的初始值");
@@ -117,11 +154,11 @@ final class TasteBook {
         ScrollView scroll=new ScrollView(h);scroll.addView(page);
         AlertDialog dialog=new AlertDialog.Builder(h).setTitle("我的风格").setView(scroll)
             .setPositiveButton("记住",(d,i)->{
-                prefs.edit().putBoolean("match",match.isChecked()).apply();
-                Taste t=draft[0];set(t.withFilter(t.style(h.style)),true,false);h.say("已记住 · "+name());
-            }).setNegativeButton("仅下张",(d,i)->{set(draft[0],false,true);h.say(name());})
+                replace(memory.save(draft[0],match.isChecked()));h.say("已记住 · "+Taste.NAMES[draft[0].topic]);
+            }).setNegativeButton("仅下张",(d,i)->{set(draft[0],true);h.say(name());})
             .setNeutralButton("关闭个性化",(d,i)->{off();}).create();
         dialog.setOnDismissListener(d->{h.editing=null;h.looks();});
+        manage.setOnClickListener(v->{dialog.dismiss();manager.show();});
         dialog.show();
         Window panel=dialog.getWindow();
         if(panel!=null){

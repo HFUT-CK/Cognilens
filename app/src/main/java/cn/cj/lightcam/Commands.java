@@ -5,14 +5,14 @@ import org.json.*;
 
 /** Only the fields below can change the foreground camera. Missing means unchanged. */
 final class Commands {
-    static final String SYSTEM="你是知镜 Cognilens 的中文对话助手。只输出一个 JSON 对象，字段均可选。reply 是简短回答或说明，"+
+    static final String SYSTEM="你是听光语 Tingluyo 的中文对话助手。只输出一个 JSON 对象，字段均可选。reply 是简短回答或说明，"+
         "lens 只能为 front/back，mode 为 photo/video，zoom 是当前可用范围内的绝对倍率，"+
         "filter 为 original/leica/hasselblad/leica_vivid（徕卡生动）/cinema（电影胶片、胶片）/portrait（柔光人像、柔光）/mono（黑白），watermark 为 off/leica/hasselblad/cinema/gallery，torch 为布尔补光开关，"+
         "sound 为布尔录像收音开关，action 为 photo/start/stop，delay 是拍照或开始录像前等待的整数秒数 0 到 10。"+
         "需要调色或个人风格时附加 taste 对象，subject 选 daily/portrait/landscape/food/night/street/pet，可省略。"+
         "其余键为针对当前风格的整数增量 -50 到 50，light 亮度、warmth 冷暖、saturation 饱和、contrast 对比、shadows 阴影、skin 肤色保护、highlights 高光。"+
         "例如‘拍人像要暖一点，肤色自然’给出 {\"taste\":{\"subject\":\"portrait\",\"warmth\":16,\"skin\":25}}。不要自行添加快门。"+
-        "只给本轮明确要求改变的字段，缺省请省略，不要写 null。问答、否定、假设或意图不清时只回答，不要操作。涉及拍摄、录像时必须有明确指令。"+
+        "水印与滤镜相互独立，哈苏或徕卡水印只填 watermark，不填 filter 或 taste。不得输出 quality、hdr、raw 等字段，不得虚构更改画质。只给本轮明确要求改变的字段，缺省请省略，不要写 null。问答、否定、假设或意图不清时只回答，不要操作。涉及拍摄、录像时必须有明确指令。"+
         "切到视频模式不表示开始录像。拍照与开始录像时不必给 mode。录像中只能调整 zoom 或停止录像。不要根据历史重复快门操作。"+
         "你无法看到照片或取景画面，不能修改权限、密钥，不能上传、删除、分享或执行外部操作。不要假称拍摄已经成功。"+
         "例子：换到后置用两倍加哈苏水印，三秒后拍照，输出 {\"reply\":\"已收到拍摄要求\",\"lens\":\"back\",\"zoom\":2,\"watermark\":\"hasselblad\",\"delay\":3,\"action\":\"photo\"}。";
@@ -82,69 +82,85 @@ final class Commands {
     boolean settings(){return taste!=null||lens>=0||mode>=0||filter>=0||watermark>=0||torch>=0||sound>=0||zoom>0;}
     boolean hasWork(){return settings()||!action.isEmpty();}
     static String tidy(String in){
-        return in.replace("不要太艳","低饱和").replace("不要太黄","冷一点").replace("不要太暗","提亮").replace("不要太亮","暗一点").replace("前知摄像","前置摄像").replace("前支摄像","前置摄像").replace("后置摄象","后置摄像")
+        return in.replace("分析花面","分析画面").replace("场景怎么派","场景怎么拍")
+            .replaceAll("(?<=帮我)勾图","构图").replace("重新勾图","重新构图").replace("退出勾图","退出构图")
+            .replace("派然想帮我构图","拍人像帮我构图").replace("派人想帮我构图","拍人像帮我构图")
+            .replace("构图难一点","构图暖一点").replaceAll("水银(?=(?:改|换|切|设|调|用|选|打开|关闭|关掉))","水印")
+            .replaceAll("标准(?:化枝|画纸|画制|化质|画质)","标准画质")
+            .replaceAll("(?<=画质)设制","设置").replaceAll("(?i)hasselblad","哈苏").replaceAll("(?i)leica","徕卡")
+            .replace("哈苏的水印","哈苏水印").replace("哈酥","哈苏").replace("哈素","哈苏").replace("哈苏水银","哈苏水印")
+            .replace("徕卡水银","徕卡水印").replace("莱卡水银","徕卡水印").replace("莱咔","徕卡").replace("徕咔","徕卡").replace("来咔","徕卡")
+            .replace("水应","水印").replace("水硬","水印").replace("不要太艳","低饱和").replace("不要太黄","冷一点").replace("不要太暗","提亮").replace("不要太亮","暗一点").replace("前知摄像","前置摄像").replace("前支摄像","前置摄像").replace("后置摄象","后置摄像")
             .replace("两杯","两倍").replace("哈苏水阴","哈苏水印").replace("水映","水印").replace("水阴","水印").replace("水鹰","水印").replace("水音","水印").replace("弯雕水印","关掉水印")
             .replace("莱卡","徕卡").replace("来卡","徕卡").replace("关雕","关掉").replace("开启录象","开启录像")
             .replace("是频模式","视频模式").replace("方大到","放大到").replace("方大刀","放大到").trim();
     }
     void personalize(String input){
         if(caution(input)||action.equals("stop"))return;
-        String msg=tidy(input).replaceAll("[，,。\\s]","");
+        VoiceSettings controls=new VoiceSettings(input);
+        if(controls.conflict)return;
+        if(controls.border>=0){
+            watermark=controls.border;
+            if(controls.filter<0&&!controls.remaining.contains("滤镜"))filter=-1;
+        }
+        if(controls.filter>=0)filter=controls.filter;
+        String msg=controls.remaining.trim();
         Taste.Edit local=Taste.parse(msg.replace("柔光人像","柔光").replace("人像滤镜","柔光"));
-        if(local!=null&&local.reset){taste=local;return;}
+        if(local!=null&&(local.reset||local.revert)){taste=local;return;}
+        if(controls.border>=0&&controls.filter<0&&local!=null&&local.copy&&!local.previous&&local.topic<0&&
+            !msg.contains("风格")&&!msg.contains("滤镜")){
+            local.copy=false;local.save=false;
+            if(!local.has())local=null;
+        }
         if(taste==null)taste=local;
         else if(local!=null){
             taste.copy=local.copy;taste.previous=local.previous;
             if(taste.topic<0)taste.topic=local.topic;
             for(int i=0;i<Taste.LABEL.length;i++)if(taste.delta[i]==0)taste.delta[i]=local.delta[i];
         }
-        if(taste==null&&filter>=0&&Taste.has(msg,"仅下张","这次","这张","下一张","以后","我喜欢","记住"))taste=new Taste.Edit();
+        if(taste==null&&filter>=0)taste=new Taste.Edit();
         if(taste!=null){
-            taste.once=Taste.has(msg,"这次","这一张","这张","这回","仅一次","下张","下一张","临时","只拍一次");
+            taste.once=Taste.has(msg,"这次","这一张","这张","这回","仅这一次","仅一次","下张","下一张","临时","只拍一次");
             taste.save=!taste.once&&Taste.has(msg,"记住","以后","每次","一直用","我喜欢","我偏爱","保存风格","存为","设为默认","喜欢上一张","喜欢刚才");
         }
     }
     static boolean caution(String input){
-        String s=input.replace("取消水印","关闭水印").replace("取消滤镜","关闭滤镜").replaceAll("\\s","").toLowerCase(Locale.ROOT);
-        return s.matches(".*(不要|先别|别拍|别录|别开|不拍|不录|不想|不需要|取消|算了|不执行|不用|如何|怎么|为什么|如果|能不能|是不是|什么是|是否|吗[？?。]?$|[？?]|don't|do not|never).*");
+        String s=tidy(input).replaceAll("\\s","").replaceAll("取消(?:哈苏|徕卡|电影|画廊)的?水印","关闭水印").replace("取消临时调整","恢复已存风格").replace("取消水印","关闭水印").replace("取消滤镜","关闭滤镜").replaceAll("\\s","").toLowerCase(Locale.ROOT);
+        return s.matches(".*(不要|先别|别用|别加|别换|别把|别改|别关|别切|别动|不加|不换|别设置|别打|别调|别停|先别|别给|暂不|暂时不|不使用|不切换|不设置|不开启|不允许|不打开|不关闭|先不|保持不变|不改变|不要动|能否|可不可以|可以不可以|有没有|会不会|哪种|有什么|告诉我|介绍一下|能不能|例如|比如|别记住|不记住|不保存|别保存|无需记住|别拍|别录|别开|不拍|不录|不想|不需要|取消|算了|不执行|不用|如何|怎么|为什么|如果|是不是|什么是|是否|吗[？?。！!]?$|[？?]|don't|do not|never).*");
     }
     static Commands local(String text,float current,boolean filming){
         Commands p=new Commands();
-        String s=tidy(text).replaceAll("[，,。\\s]","").toLowerCase(Locale.ROOT);
+        VoiceSettings explicit=new VoiceSettings(text);
+        String s=explicit.text;
+        if(explicit.conflict)return VoiceSettings.note("请一次指定一种水印或滤镜。");
         if(caution(s)){p.reply="没有执行操作。可以直接说「切到后置，放大到两倍」。";return p;}
-        if(s.contains("停止录像")||s.contains("停止录制")||s.contains("结束录像")||s.contains("结束录制")){
+        if(s.matches(".*(?:停止|结束)(?:拍摄视频|拍视频|录视频|视频录制|录影|拍摄).*")||s.contains("停止拍摄视频")||s.contains("停止视频")||s.contains("停止录像")||s.contains("停止录制")||s.contains("结束录像")||s.contains("结束录制")){
             p.action="stop";return p;
         }
-        if(s.contains("前置")||s.contains("自拍"))p.lens=1;
-        else if(s.contains("后置"))p.lens=0;
+        if(s.contains("前置")||s.contains("前摄")||s.contains("自拍"))p.lens=1;
+        else if(s.contains("后置")||s.contains("后摄"))p.lens=0;
         if(s.contains("视频模式")||s.contains("录像模式"))p.mode=1;
         else if(s.contains("拍照模式")||s.contains("照片模式"))p.mode=0;
         String digits="一二三四五六七八九";
-        s=s.replace("两倍","2倍").replace("半倍","0.5倍").replace("两秒","2秒").replace("十秒","10秒");
+        s=s.replace("零点","0点").replace("两倍","2倍").replace("半倍","0.5倍").replace("两秒","2秒").replace("十秒","10秒");
         for(int i=0;i<digits.length();i++)s=s.replace(digits.charAt(i),(char)('1'+i));
         s=s.replaceAll("([0-9])点([0-9])","$1.$2");
         Matcher zoom=Pattern.compile("([0-9]{1,3}(?:\\.[0-9]+)?)(倍|x|×)").matcher(s);
-        if(zoom.find())p.zoom=Float.parseFloat(zoom.group(1));
+        if(zoom.find()){
+            p.zoom=Float.parseFloat(zoom.group(1));
+            if(zoom.start()>0&&Character.isDigit(s.charAt(zoom.start()-1))||p.zoom<.1f||p.zoom>1000)
+                return VoiceSettings.note("请说有效的镜头倍率。");
+        }
         else if(s.contains("近1点")||s.contains("再放大"))p.zoom=current+.5f;
         else if(s.contains("远1点")||s.contains("再缩小"))p.zoom=Math.max(.1f,current-.5f);
-        if(s.matches(".*(关闭|关掉|去掉|取消)水印.*"))p.watermark=0;
-        else if(s.contains("电影黑边")||s.contains("电影水印"))p.watermark=3;
-        else if(s.contains("画廊参数条")||s.contains("画廊水印"))p.watermark=4;
-        else if(s.contains("哈苏水印")||s.contains("水印换成哈苏")||s.contains("水印改成哈苏"))p.watermark=2;
-        else if(s.contains("徕卡水印")||s.contains("水印换成徕卡")||s.contains("水印改成徕卡"))p.watermark=1;
-        if(s.contains("原色")||s.contains("关闭滤镜")||s.contains("取消滤镜")||s.contains("关掉滤镜"))p.filter=0;
-        else if(s.contains("电影滤镜")||s.contains("胶片"))p.filter=4;
-        else if(s.contains("人像滤镜")||s.contains("柔光"))p.filter=5;
-        else if(s.contains("黑白滤镜")||s.contains("银盐黑白"))p.filter=6;
-        else if(s.contains("徕卡生动")||s.contains("生动滤镜"))p.filter=3;
-        else if(s.contains("哈苏自然")||s.contains("哈苏滤镜")||s.contains("滤镜换成哈苏"))p.filter=2;
-        else if(s.contains("徕卡经典")||s.contains("徕卡滤镜")||s.contains("滤镜换成徕卡"))p.filter=1;
+        p.watermark=explicit.border;
+        p.filter=explicit.filter;
         if(s.matches(".*(关闭|关掉)(补光|闪光|手电).*"))p.torch=0;
         if(s.matches(".*(开启|打开)(补光|闪光|手电).*"))p.torch=1;
-        if(s.contains("静音录像")||s.contains("关闭收音"))p.sound=0;
-        if(s.contains("打开收音")||s.contains("有声录像"))p.sound=1;
+        if(s.contains("静音录像")||s.matches(".*(关闭|关掉)(录像|视频)?收音.*"))p.sound=0;
+        if(s.matches(".*(开启|打开)(录像|视频)?收音.*")||s.contains("有声录像"))p.sound=1;
         if(!filming){
-            if(s.matches(".*(拍视频|录视频|开始录像|开始录制|开始拍摄视频)$"))p.action="start";
+            if(s.matches(".*(拍视频|录视频|开始录像|开始录制|开始拍摄视频|开始录制视频|录制视频)$"))p.action="start";
             else if(s.matches(".*(拍照|拍一张|拍1张|拍张照片|拍张照|拍照片|再来1张|再拍1张)$"))p.action="photo";
         }
         Matcher delay=Pattern.compile("(\\d+)秒").matcher(s);

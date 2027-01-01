@@ -6,7 +6,7 @@ import java.io.*;
 import java.net.*;
 import java.util.*;
 
-/** Text only, compatible with the chat completions API. */
+/** Separate text and consented visual requests, compatible with the chat completions API. */
 final class ModelApi {
     static final String DEFAULT="https://api.deepseek.com",MODEL="deepseek-flash";
     static final class Config {
@@ -57,9 +57,24 @@ final class ModelApi {
         if(c!=null)new Thread(c::disconnect,"Camera-chat-close").start();
     }
     Commands ask(Config cfg,String state,List<String> history,String message)throws IOException{
+        try{return read(exchange(cfg,body(cfg,state,history,message)));}
+        catch(IOException e){throw e;}
+        catch(Exception e){throw new IOException("模型未返回有效的相机指令，没有执行操作");}
+    }
+    static JSONObject visualBody(Config cfg,String system,String context,String jpeg)throws Exception{
+        JSONArray content=new JSONArray().put(new JSONObject().put("type","text").put("text",context))
+            .put(new JSONObject().put("type","image_url").put("image_url",new JSONObject().put("url","data:image/jpeg;base64,"+jpeg)));
+        JSONObject req=body(cfg,"",Collections.emptyList(),"");
+        return req.put("messages",new JSONArray().put(line("system",system)).put(new JSONObject().put("role","user").put("content",content)));
+    }
+    String vision(Config cfg,String system,String context,String jpeg)throws Exception{
+        return new JSONObject(exchange(cfg,visualBody(cfg,system,context,jpeg)))
+            .getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
+    }
+    private String exchange(Config cfg,JSONObject request)throws IOException{
         HttpsURLConnection c=null;
         try{
-            byte[] payload=body(cfg,state,history,message).toString().getBytes("UTF-8");
+            byte[] payload=request.toString().getBytes("UTF-8");
             if(cancelled)throw new IOException("已取消");
             c=(HttpsURLConnection)new URL(cfg.endpoint).openConnection();active=c;
             c.setConnectTimeout(8500);c.setReadTimeout(25000);
@@ -82,8 +97,7 @@ final class ModelApi {
                     buf.write(bytes,0,n);
                 }
             }
-            try{return read(buf.toString("UTF-8"));}
-            catch(Exception malformed){throw new IOException("模型未返回有效的相机指令，没有执行操作");}
+            return buf.toString("UTF-8");
         }catch(SocketTimeoutException e){throw new IOException("等待模型超时，请重试");}
         catch(IOException e){
             if(e.getClass()==IOException.class)throw e;

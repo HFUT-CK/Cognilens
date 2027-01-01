@@ -2,10 +2,12 @@ package cn.cj.lightcam;
 
 /** 24 point optics. Paths use move, line, cubic and close commands only. */
 final class Symbols {
+    static final int GUIDE=81;
     static final int LIGHT=0,LENS=1,FILTER=2,FRAME=3,MIC=4,FLIP=5,ALBUM=6,QUALITY=7,MORE=8,SOUND=9,AI=10,CHAT=11;
     static String path(int icon,boolean on){
         switch(icon){
             case CHAT:return "M 5 17 C 0 13 2 4 12 4 C 24 4 25 19 12 19 L 9 18.5 L 4 21 Z M 7.5 10 L 16 10 M 7.5 13.5 L 13 13.5";
+            case GUIDE:return "M 3 9 L 3 4 L 8 4 M 16 4 L 21 4 L 21 9 M 21 15 L 21 20 L 16 20 M 8 20 L 3 20 L 3 15 M 12 7 L 13.4 10.6 L 17 12 L 13.4 13.4 L 12 17 L 10.6 13.4 L 7 12 L 10.6 10.6 Z";
             case AI:return "M 4 6 L 13 6 M 16 6 L 20 6 M 4 12 L 7 12 M 10 12 L 20 12 M 4 18 L 13 18 M 16 18 L 20 18 "+circle(14.5,6,2.1)+" "+circle(8.5,12,2.1)+" "+circle(14.5,18,2.1);
             case LIGHT:return "M 13.8 2 L 4.5 13.7 L 11 13.7 L 10 22 L 19.5 10.3 L 13 10.3 Z";
             case LENS:return circle(12,12,9.3)+" "+circle(12,12,5.7)+" M 9.1 11.3 C 9.4 10.1 10.2 9.3 11.3 9.1";

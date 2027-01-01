@@ -114,10 +114,16 @@ public class PipelineCheck {
         for(int i=0;i<4;i++){
             int[] gray=new int[256];for(int v=0;v<256;v++)gray[v]=0xff000000|v*65793;
             Tone look=new Tone(i);look.apply(gray,256);
+            // Classic intentionally cools shadows and warms highlights. Check the complete
+            // ramp against the 1.12.2 reference instead of requiring zero chroma there.
+            if(i==1){
+                check(Arrays.hashCode(gray)==413724505,"classic reference ramp");
+                check((gray[54]&255)>(gray[54]>>16&255)&&(gray[208]&255)<(gray[208]>>16&255),"classic crossover");
+            }
             if(i!=0)check(look.rgba().remaining()==33*33*33*4,"GL look size");
             for(int v=0;v<256;v++){
                 int q=gray[v]&255;
-                check(Math.abs(((gray[v]>>8)&255)-q)<=1&&Math.abs(((gray[v]>>16)&255)-q)<=1,"neutral");
+                if(i!=1)check(Math.abs(((gray[v]>>8)&255)-q)<=1&&Math.abs(((gray[v]>>16)&255)-q)<=1,"neutral");
                 if(i==0)check(q==v,"original");
                 if(v>0)check(q>=(gray[v-1]&255),"tone monotonicity");
             }
